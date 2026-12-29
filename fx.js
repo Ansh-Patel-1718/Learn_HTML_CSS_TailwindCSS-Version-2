@@ -103,5 +103,5 @@ window.FX = (() => {
   const xp = n => { if (!calm() && n) glow($('#xpbar')); };
   const enter = () => { document.querySelectorAll('.bloom').forEach(b => b.remove()); if (!calm()) for (const s of ['.left', '.right', '.plain']) $(s)?.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' }); };
   new MutationObserver(dress).observe($('#page'), { childList: true, subtree: true }); dress(); setCalm();
-  return { win, big, on, xp, enter, spark() {}, skip: () => { combo = 0; }, look: seen, setOff: v => { off = !!v; setCalm(); wake(); } };
+  return { win, big, on, xp, enter, dress, spark() {}, skip: () => { combo = 0; }, look: seen, setOff: v => { off = !!v; setCalm(); wake(); } };
 })();

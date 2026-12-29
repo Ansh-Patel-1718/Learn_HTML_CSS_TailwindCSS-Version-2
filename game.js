@@ -242,7 +242,7 @@ const withFiles = h => h.replace(/(?<![\w-])(cat\.jpg|beach\.jpg|logo\.png|song\
 function setMode(tw) {
   tw = !!tw; src.dataset.tw = tw ? '1' : ''; if (mode === tw) return; mode = tw; up = false;
   const safe = s => s.replace(/<\/script/gi, '<\\/script');
-  frame.srcdoc = '<!DOCTYPE html><meta charset="utf-8"><title>Preview</title>' + (tw ? `<script>${safe(TW_ENGINE)}<\/script>` : '') + `<body><script>${safe(HELPER)}<\/script></body>`;
+  frame.srcdoc = '<!DOCTYPE html><meta charset="utf-8"><title>Preview</title>' + (tw ? `<script>${safe(TW_ENGINE)}<\/script>` : '') + `<body><script>(${safe(LOOKER.toString())})();${safe(HELPER)}<\/script></body>`;
 }
 let pendingFresh = false;
 function render(fresh) { if (!up) { pendingFresh ||= fresh; return; } toFrame({ t: 'render', html: withFiles(code()), fresh: !!fresh }); onChange?.(); }
@@ -427,7 +427,9 @@ const first = d => { const m = /^.*?[.!?](?=\s|$)/.exec(d); return m ? m[0] : d;
 const leaks = c => { const words = c.name.toLowerCase().match(/[a-z]{3,}/g) || []; return words.some(w => plain(first(c.desc)).toLowerCase().includes(w)); };
 const goodCards = cs => cs.filter(c => first(c.desc).length > 14 && !leaks(c) && !/^Step \d/.test(c.name));
 function askCard(c, pool) { return { q: `Which one is this? ${plain(first(c.desc))}`, opts: [c.name, ...pick(pool.filter(x => x.name !== c.name), 3).map(x => x.name)], after: c.desc }; }
+let asked = null; // the question on the screen, for the assistant
 function question(el, q, done) {
+  asked = q;
   const opts = shuffle(q.opts);
   el.innerHTML = `<h2>${esc(q.q)}</h2><div class="opts">${opts.map((o, i) => `<button type="button" data-i="${i}">${esc(o)}</button>`).join('')}</div><div class="fb" aria-live="polite"></div>`;
   el.querySelector('.opts').onclick = e => {
@@ -807,5 +809,5 @@ $('.top').addEventListener('click', e => { const a = e.target.closest('a'); if (
 FX.setOff(S.calm); hud(); route();
 
 // used by the automatic test: run every build's answer through the real checker
-window.tagQuest = { allValues, withValue, cssNames, twFamilies, drill, mistake, PJ, WT, WP, propInfo, codeTags, restWhy, classInfo, get S() { return S; }, LESSONS, CARDS, BUGS, setCode, grade, goodCards, LOOK, SKIP };
+window.tagQuest = { fmt, esc, colour, code, factTable, toFrame, withFiles, frame, stars, nextLesson, worldPct, openProject, get tw() { return mode; }, get now() { return { view, step, writing, lesson: view === 'lesson' ? L : null, card: view === 'lesson' && step === 'learn' ? L.cards[ci] : null, asked: document.querySelector('.opts') ? asked : null }; }, allValues, withValue, cssNames, twFamilies, drill, mistake, PJ, WT, WP, propInfo, codeTags, restWhy, classInfo, get S() { return S; }, LESSONS, CARDS, BUGS, setCode, grade, goodCards, LOOK, SKIP };
 }
