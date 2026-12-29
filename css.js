@@ -163,6 +163,191 @@ Bold in the list is blue => css li b|color|blue
 Other paragraph untouched => css p:not(.note)|color|black
 Other bold untouched => css body > b|color|black
 
+# Which CSS wins? | Two rules want different things for the same element. This is the priority order that decides, step by step. | which-css-wins | extra
+@ Three places to write CSS | *Inline*: in the *style* attribute of one tag. *Internal*: in a *<style>* tag in the head. *External*: in a separate .css file, joined with *<link>*. Most real sites use external.
+| Place | Written | Good for | Weak point
+| Inline | *style="..."* on a tag | One quick change, emails | Only one element, hard to manage
+| Internal | *<style>* in the head | One single page, tests | Other pages cannot use it
+| External | *<link rel="stylesheet" href="style.css">* | Whole websites. Saved by the browser, so pages load faster | One more file to load
+<style>
+  p { color: teal; }
+</style>
+<p>Internal: teal</p>
+<p style="color: tomato">Inline: tomato</p>
+@ The priority order | Read it from the top. The first step that gives a winner decides, and everything below is ignored.
+| Strength | What | Example
+| 1. Strongest | *!important* | *color: red !important;*
+| 2. | Inline style | *<p style="color: red">*
+| 3. | id selector | *#title*
+| 4. | class, attribute, pseudo-class | *.note*, *[type]*, *:hover*
+| 5. | tag, pseudo-element | *p*, *::before*
+| 6. | Same strength: the later rule wins | the last line
+| 7. | Inherited from the parent | text colour of the body
+| 8. Weakest | The browser's own style | h1 is big and bold
+<style>
+  p { color: red; }
+  .note { color: orange; }
+  #first { color: green; }
+</style>
+<p>Tag only: red</p>
+<p class="note">Class beats tag: orange</p>
+<p class="note" id="first">id beats class: green</p>
+<p class="note" id="first" style="color: blue">Inline beats id: blue</p>
+@ Inline beats internal and external | An inline style is stronger than any selector, even an id. Only *!important* can beat it.
+<style>
+  #box { color: green; }
+</style>
+<p id="box" style="color: tomato">Inline wins: tomato</p>
+@ Internal or external? | *Neither is stronger by itself.* This is a famous exam question. With equal selectors, the one that comes *later in the head* wins. Here the *<link>* comes first and the *<style>* after it, so internal wins. (The practice file *tomato.css* holds one rule: *p { color: tomato; }*.)
+<link rel="stylesheet" href="tomato.css">
+<style>
+  p { color: teal; }
+</style>
+<p>Internal comes last, so it wins: teal</p>
+@ Now the link comes last | The same two rules in the other order. Now external wins. People often learn "inline, internal, external" as the order: that is only true when the link is written first.
+<style>
+  p { color: teal; }
+</style>
+<link rel="stylesheet" href="tomato.css">
+<p>External comes last, so it wins: tomato</p>
+@ A stronger selector beats the order | The place in the file only counts when the selectors are equally strong. Here the class comes first and still wins.
+<style>
+  .note { color: teal; }
+  p { color: tomato; }
+</style>
+<p class="note">Teal, although tomato is later</p>
+@ Count the points | The strength of a selector is called *specificity*. Count three numbers: ids, classes, tags. Compare the ids first, then the classes, then the tags.
+| Selector | ids, classes, tags | School points
+| *p* | 0, 0, 1 | 1
+| *ul li* | 0, 0, 2 | 2
+| *.note* | 0, 1, 0 | 10
+| *p.note:hover* | 0, 2, 1 | 21
+| *#menu* | 1, 0, 0 | 100
+| *#menu .item a* | 1, 1, 1 | 111
+| *style="..."* | above all selectors | 1000
+<style>
+  ul li { color: red; }
+  ul .item { color: teal; }
+  li { color: orange; }
+</style>
+<ul><li class="item">0,1,1 beats 0,0,2 and 0,0,1: teal</li></ul>
+@ What counts as what | Some parts count as nothing.
+| Part | Counts as
+| *#id* | an id
+| *.class*, *[href]*, *:hover*, *:nth-child()* | a class
+| *p*, *::before* | a tag
+| *\**, and the signs *>*, *+*, *~* | nothing
+| *:where()* | nothing, whatever is inside
+| *:is()*, *:not()*, *:has()* | the strongest thing inside the brackets
+<style>
+  :where(#a) { color: red; }
+  p { color: teal; }
+</style>
+<p id="a">:where() has no strength, so p wins: teal</p>
+@ Many classes against one id | The school points 100, 10 and 1 are only a help. Eleven classes are not 110 points: *one id beats any number of classes*.
+<style>
+  #a { color: teal; }
+  .b.b.b.b.b.b.b.b.b.b.b { color: tomato; }
+</style>
+<p id="a" class="b">One id beats eleven classes: teal</p>
+@ Equal strength: last one wins | This is the *C* in CSS: rules flow down like water, and the last one stays. The order of the words in *class="..."* does not matter, only the order in the CSS.
+<style>
+  .red { color: red; }
+  .blue { color: blue; }
+</style>
+<p class="blue red">Blue: it is later in the CSS</p>
+@ !important against everything | It lifts one line above all normal rules, even inline style. If two rules both have it, they fight in the usual way: inline, then specificity, then order.
+<style>
+  p { color: teal !important; }
+  #a { color: red; }
+  .c { color: purple !important; }
+</style>
+<p id="a" style="color: orange">!important beats id and inline: teal</p>
+<p class="c">Both important: the class beats the tag: purple</p>
+@ Inherited is weak | A value that comes down from a parent loses to *any* rule that touches the child itself, even a weak one.
+<style>
+  #parent { color: tomato; }
+  span { color: teal; }
+</style>
+<div id="parent">The parent has an id: tomato. <span>The child has its own tag rule: teal.</span></div>
+@ What is inherited? | Mostly things about text. Boxes are not inherited, or every child would get its own border. Write *inherit* to pass anything down by force.
+| Passed down to children | Not passed down
+| color, font-family, font-size, font-weight | margin, padding, border
+| line-height, letter-spacing, text-align | width, height, display
+| list-style, cursor, visibility | background, position, box-shadow
+<style>
+  section { color: teal; border: 2px solid; padding: 12px; }
+  b { border: inherit; }
+</style>
+<section>Colour is inherited: <i>teal</i>. The border only by force: <b>inherit</b></section>
+@ The browser's own style | Before your CSS, the browser has its own: headings are bold, links are blue, the body has 8px margin. It is the weakest of all, so even *\** beats it.
+<style>
+  * { font-size: 16px; font-weight: normal; }
+</style>
+<h1>Not big and not bold any more</h1>
+<p>Same size</p>
+@ Layers | With *@layer* you choose the order yourself. A later layer beats an earlier one, whatever the selectors. CSS *without a layer beats all layers*. With *!important* this order turns around.
+<style>
+  @layer base, theme;
+  @layer base { #a { color: red; } }
+  @layer theme { p { color: teal; } }
+</style>
+<p id="a">The later layer wins, even against an id: teal</p>
+@ Animations and transitions | A running animation beats normal rules, even inline. Only *!important* beats the animation. A running transition is above everything.
+<style>
+  @keyframes paint { from, to { color: teal; } }
+  p { animation: paint 1s infinite; }
+  .stop { color: tomato !important; }
+</style>
+<p style="color: red">The animation beats inline: teal</p>
+<p class="stop">!important beats the animation: tomato</p>
+@ The full list for experts | The complete cascade, strongest first. *User* means settings a reader made in the browser.
+| Order | From
+| 1 | Running transitions
+| 2 | *!important* from the browser
+| 3 | *!important* from the reader
+| 4 | *!important* from your CSS
+| 5 | Running animations
+| 6 | Your normal CSS: inline, then layers, then specificity, then order
+| 7 | The reader's normal settings
+| 8 | The browser's normal style
+<style>
+  p { color: tomato; }
+  p { color: teal; }
+</style>
+<p>Same place, same strength, later wins: teal</p>
+@ Win without !important | First look which rule wins now, using *Inspect* in your browser: losing lines are crossed out. Then make your selector a little stronger, or move it later. Keep selectors short, and use classes more than ids.
+<style>
+  .card p { color: gray; }
+  .card .price { color: teal; }
+</style>
+<div class="card"><p>Shoes</p><p class="price">$40: one class more, so it wins</p></div>
+? Which is the strongest? | Inline style | An id selector | A class selector
+? A page has a style tag and then a link after it. Both set the colour of p. Which wins? | The link, because it comes later | The style tag, because internal is stronger | The one that loads faster
+? What is the specificity of #menu .item a? | 1, 1, 1 | 0, 2, 1 | 1, 0, 2
+? What beats an inline style? | !important in the CSS | An id selector | A later class
+? .a.b.c against #x. Who wins? | #x | .a.b.c | The later one
+? Two rules have the same strength. Which wins? | The later one | The first one | The shorter one
+? A parent with an id is red. The child has a rule p { color: blue }. What colour is the child? | Blue | Red | Purple
+? Which of these is inherited? | color | border | margin
+? How strong is the * selector? | 0, 0, 0 | 0, 0, 1 | 0, 1, 0
+! Win the fight | The text is red. Make it *green*: add a stronger rule in the CSS. Keep the red rule, do not touch the HTML and do not use *!important*.
+<style>
+  #box .note { color: red; }
+
+</style>
+<div id="box"><p class="note">Make me green</p></div>
+---
+<style>
+  #box .note { color: red; }
+  #box p.note { color: green; }
+</style>
+<div id="box"><p class="note">Make me green</p></div>
+---
+The text is green => css .note|color|green
+The red rule is still there => code #box \.note\s*\{\s*color:\s*red
+No !important and no inline style => code ^(?![\s\S]*(!important|style=))
+
 # Pseudo-classes | A single colon picks elements in a certain state or position.
 ~ button
 button { padding: 12px 20px; font-size: 18px; }
@@ -533,6 +718,11 @@ column-gap: 30px;
 column-rule: 2px solid tomato;
 @ initial-letter | A big first letter over several lines. Newer browsers.
 p::first-letter { initial-letter: 2; -webkit-initial-letter: 2; color: tomato; margin-right: 6px; }
+@+ text-decoration-line, text-decoration-style, text-decoration-color | The parts of *text-decoration*, each alone. *text-decoration-thickness* sets how thick the line is.
+<style>
+  p { font-size: 24px; text-decoration-line: underline; text-decoration-style: wavy; text-decoration-color: tomato; text-decoration-thickness: 2px; }
+</style>
+<p>Speling mistake</p>
 ? Which makes text bold? | font-weight: 700 | text-bold: true | font-style: bold
 ? What does line-height change? | Space between lines | Space between letters | Text size
 ! Movie title | Make the h1 uppercase, centred, with *10px* letter spacing and any text shadow.
@@ -641,6 +831,16 @@ border-inline-start: 8px solid tomato;
     -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 </style>
 <p style="width: 160px"><span>This text wraps over several lines</span></p>
+@+ Every side has its own name | Most box properties have a long name for each side or corner. Learn the pattern and you know about a hundred properties.
+| Pattern | Examples
+| property-side | margin-top, padding-left, border-bottom
+| property-side-part | border-bottom-width, border-left-color, border-top-style
+| Corners: up or down first, then left or right | border-top-left-radius, border-bottom-right-radius
+| Follows the direction of the text | margin-inline, padding-block-start, border-inline-end, inset-block
+<style>
+  p { border-bottom-width: 6px; border-bottom-style: solid; border-bottom-color: teal; border-bottom-right-radius: 30px; padding-left: 20px; background: #dfe9e8; }
+</style>
+<p>Only the bottom and one corner</p>
 ? Which space is inside the border? | padding | margin | outline
 ? What does margin: 0 auto do to a box with a width? | Centres it left to right | Removes it | Fills the screen
 ! Build a card | Style the card: width *200px*, padding *20px*, rounded corners *16px*, a shadow, and centred with auto margins.
@@ -742,7 +942,7 @@ Beach picture => code url\(["']?beach\.jpg
 Covers the box => css .hero|background-size|cover
 Centred => css .hero|background-position|center
 
-# Position and layers | Take elements out of the normal flow and stack them.
+# Positioning | Put things exactly where you want them: relative, absolute, fixed and sticky, and who is on top. | position-and-layers
 ~ .b
 .wrap { background: #eee; padding: 20px; height: 200px; position: relative; font-family: sans-serif; }
 .a, .b, .c { width: 70px; height: 50px; color: white; padding: 6px; }
@@ -753,24 +953,59 @@ Centred => css .hero|background-position|center
   <div class="b">B</div>
   <div class="c">C</div>
 </div>
+@+ The position property | It has two jobs: it says *what a box is measured from*, and if its *old space stays*. Then *top*, *right*, *bottom* and *left* move it. Click each value below and watch the red box.
+position: relative;
+top: 20px;
+left: 60px;
 @ position: static | The default. top, left and z-index do nothing.
 position: static;
 left: 50px;
-@ position: relative | Moves from its normal place. Its old space stays empty.
+@ position: relative | Measured from *its own normal place*: here 50px from the left and 10px down. Its old space stays empty, so A and C do not move.
 position: relative;
 left: 50px;
 top: 10px;
-@ position: absolute | Leaves the flow and is placed inside the nearest parent that is not static.
+@ position: absolute | Measured from *the nearest parent that is not static*, here the grey box. It leaves the flow and keeps no space, so C moves up to take its place.
 position: absolute;
 top: 10px;
 right: 10px;
-@ position: fixed | Stuck to the screen, even when you scroll. For menus and chat buttons.
+@+ Parent relative, child absolute | The pair you will use most. The parent gets *relative* and does not move: it only becomes the thing to measure from. The child gets *absolute* and goes to its corner.
+<style>
+  body { font-family: sans-serif; padding: 20px; }
+  .card { position: relative; width: 200px; padding: 40px 20px; background: #dfe9e8; border-radius: 12px; }
+  .badge { position: absolute; top: 10px; right: 10px; background: tomato; color: white; padding: 4px 10px; border-radius: 20px; }
+</style>
+<div class="card">Shoes <span class="badge">New</span></div>
+@+ Forgot the relative parent | The most common mistake. The second card has no *relative*, so its badge measures from the whole page and flies to the page corner. Add *position: relative* to *.two* to bring it home.
+<style>
+  body { font-family: sans-serif; padding: 50px 20px; }
+  div { width: 180px; padding: 30px 20px; margin-bottom: 16px; background: #dfe9e8; border-radius: 12px; }
+  .one { position: relative; }
+  .two { background: #f1e4d8; }
+  span { position: absolute; top: 8px; right: 8px; background: tomato; color: white; padding: 4px 10px; border-radius: 20px; }
+</style>
+<div class="one">Has relative <span>1</span></div>
+<div class="two">Forgot it <span>2</span></div>
+@+ Words on a picture | The frame is *relative*, the words are *absolute* at the bottom.
+<style>
+  body { font-family: sans-serif; }
+  .frame { position: relative; width: 280px; }
+  .frame img { width: 100%; display: block; }
+  .frame p { position: absolute; bottom: 0; left: 0; right: 0; margin: 0; padding: 12px; background: rgb(20 35 45 / 0.75); color: white; }
+</style>
+<div class="frame"><img src="beach.jpg" alt="Beach"><p>Two days by the sea</p></div>
+@+ In the exact middle | *inset: 0* touches all four sides, and *margin: auto* shares the free space equally.
+<style>
+  .room { position: relative; height: 200px; background: #dfe9e8; }
+  .box { position: absolute; inset: 0; margin: auto; width: 90px; height: 60px; background: tomato; }
+</style>
+<div class="room"><div class="box"></div></div>
+@ position: fixed | Measured from *the screen*, so it stays when you scroll. It keeps no space. For menus and chat buttons.
 <style>
   .chat { position: fixed; right: 16px; bottom: 16px; background: tomato; color: white; padding: 14px; border-radius: 30px; }
 </style>
 <div style="height: 900px; background: linear-gradient(white, skyblue)">Scroll me</div>
 <div class="chat">I stay</div>
-@ position: sticky | Scrolls normally, then sticks at the point you set.
+@ position: sticky | Scrolls normally, then sticks at the point you set. It needs an edge such as *top: 0*, or it never sticks.
 <style>
   h3 { position: sticky; top: 0; background: gold; margin: 0; padding: 10px; }
   p { height: 200px; }
@@ -778,6 +1013,19 @@ right: 10px;
 <h3>Section A</h3><p>Scroll down</p>
 <h3>Section B</h3><p>Keep going</p>
 <h3>Section C</h3><p>The end</p>
+@+ Which one should I use? | *relative*: small moves, or being the parent. *absolute*: badges, close buttons, words on pictures. *fixed*: always on the screen. *sticky*: headings that stay while you scroll. Scroll the preview to see all four.
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  h3 { position: sticky; top: 0; margin: 0; padding: 12px; background: #2f6f73; color: white; z-index: 1; }
+  .card { position: relative; margin: 20px; padding: 50px 20px; background: #dfe9e8; border-radius: 12px; }
+  .badge { position: absolute; top: 10px; right: 10px; background: tomato; color: white; padding: 4px 10px; border-radius: 20px; }
+  .chat { position: fixed; right: 16px; bottom: 16px; padding: 12px 18px; background: navy; color: white; border-radius: 30px; }
+</style>
+<h3>sticky</h3>
+<div class="card">relative <span class="badge">absolute</span></div>
+<div class="card">relative <span class="badge">absolute</span></div>
+<div class="card">relative <span class="badge">absolute</span></div>
+<div class="chat">fixed</div>
 @ top, right, bottom, left and inset | Distances from each edge. *inset* sets all four. *inset: 0* fills the parent.
 position: absolute;
 inset: 20px;
@@ -1510,6 +1758,132 @@ Ring has an animation => cssnot .ring|animation-name|none
 Runs forever => css .ring|animation-iteration-count|infinite
 Constant speed => css .ring|animation-timing-function|linear
 
+# Hover gallery | What can happen when the mouse is over something. Point at the box in each card, then change the numbers. | hover-gallery | extra
+~ .box
+body { padding: 40px; font: 18px system-ui, sans-serif; }
+.box { width: 200px; padding: 30px 20px; background: #dfe9e8; border-radius: 14px; text-align: center; }
+---
+<div class="box">Point at me</div>
+@ Lift up | It rises and gets a shadow, as if you picked it up. Good for cards.
+.box { transition: 0.25s; }
+.box:hover { translate: 0 -10px; box-shadow: 0 14px 24px rgb(0 0 0 / 0.2); }
+@ Sink in | It goes down and gets a shadow inside, like a pressed key.
+.box { transition: 0.2s; }
+.box:hover { translate: 0 3px; box-shadow: inset 0 4px 10px rgb(0 0 0 / 0.25); }
+@ Grow | It gets a little bigger. Keep it small: 1.05 is enough on real pages.
+.box { transition: 0.25s; }
+.box:hover { scale: 1.1; }
+@ Shrink | It gets a little smaller, like something soft you push.
+.box { transition: 0.25s; }
+.box:hover { scale: 0.92; }
+@ Background changes | One colour blends into another. The most used hover of all.
+.box { transition: background-color 0.3s; }
+.box:hover { background-color: #81b29a; }
+@ Text and background swap | Light becomes dark and dark becomes light. Change both so the words stay readable.
+.box { background: white; color: #2f6f73; border: 2px solid #2f6f73; transition: 0.3s; }
+.box:hover { background: #2f6f73; color: white; }
+@ Border appears | Give it a see-through border first, so nothing jumps when the colour comes.
+.box { border: 3px solid transparent; transition: border-color 0.3s; }
+.box:hover { border-color: #2f6f73; }
+@ Corners change | Square corners turn round.
+.box { transition: border-radius 0.4s; }
+.box:hover { border-radius: 60px; }
+@ Soft glow | A ring of light. The first two zeros keep it in the middle.
+.box { transition: box-shadow 0.3s; }
+.box:hover { box-shadow: 0 0 28px #6fa8dc; }
+@ Fill from below | A second colour climbs up. The size of the background grows from 0% to 100%.
+.box { background: linear-gradient(#2f6f73, #2f6f73) no-repeat bottom / 100% 0 #dfe9e8; transition: 0.4s; }
+.box:hover { background-size: 100% 100%; color: white; }
+@ Fill from the middle | A colour opens like a curtain, using *::before* behind the words.
+.box { position: relative; isolation: isolate; overflow: hidden; transition: color 0.4s; }
+.box::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #2f6f73; scale: 0 1; transition: scale 0.4s; }
+.box:hover { color: white; }
+.box:hover::before { scale: 1 1; }
+@ Line from the middle | A line grows to both sides under a link.
+a { position: relative; color: #2f6f73; font-size: 26px; text-decoration: none; }
+a::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 100%; height: 3px; background: #2f6f73; scale: 0 1; transition: scale 0.3s; }
+a:hover::after { scale: 1 1; }
+---
+<a href="#x">Point at this link</a>
+@ Arrow moves | Only the arrow steps forward. It says: this goes somewhere.
+a { color: #2f6f73; font-size: 24px; text-decoration: none; }
+a span { display: inline-block; transition: translate 0.25s; }
+a:hover span { translate: 10px 0; }
+---
+<a href="#x">Read more <span>→</span></a>
+@ Words roll up | One text leaves at the top while another comes from below.
+.roll { display: inline-block; height: 1.5em; line-height: 1.5; overflow: hidden; font-size: 26px; }
+.roll span { display: block; transition: translate 0.35s; }
+.roll:hover span { translate: 0 -100%; }
+---
+<div class="roll"><span>Buy now</span><span>Only $5</span></div>
+@ Picture zooms in its frame | The frame stays still and only the picture grows. The frame needs *overflow: hidden*.
+.frame { width: 260px; height: 170px; overflow: hidden; border-radius: 14px; }
+.frame img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.5s; }
+.frame:hover img { scale: 1.15; }
+---
+<div class="frame"><img src="beach.jpg" alt="Beach"></div>
+@ Words slide over a picture | A caption waits below the frame and comes up.
+.frame { position: relative; width: 260px; height: 170px; overflow: hidden; border-radius: 14px; }
+.frame img { width: 100%; height: 100%; object-fit: cover; }
+.frame p { position: absolute; inset: auto 0 0 0; margin: 0; padding: 14px; background: rgb(20 35 45 / 0.8); color: white; translate: 0 100%; transition: translate 0.35s; }
+.frame:hover p { translate: 0 0; }
+---
+<div class="frame"><img src="beach.jpg" alt="Beach"><p>Two days by the sea</p></div>
+@ Grey to colour | A quiet picture wakes up.
+img { width: 220px; border-radius: 14px; filter: grayscale(1); transition: filter 0.4s; }
+img:hover { filter: grayscale(0); }
+---
+<img src="cat.jpg" alt="Cat">
+@ The others step back | Point at one and the rest fade. *:has()* asks if the list has something under the mouse.
+.row { display: flex; gap: 14px; }
+.row div { flex: 1; padding: 30px 0; background: #dfe9e8; border-radius: 12px; text-align: center; transition: 0.3s; }
+.row:has(div:hover) div:not(:hover) { opacity: 0.35; scale: 0.95; }
+---
+<div class="row"><div>One</div><div>Two</div><div>Three</div></div>
+@ Tilt in 3D | The card leans back like a page.
+.box { transition: transform 0.35s; }
+.box:hover { transform: perspective(500px) rotateX(14deg) rotateY(-14deg); }
+@ Shine passes over | A light stripe runs across, like glass in the sun.
+.box { position: relative; overflow: hidden; background: #2f6f73; color: white; }
+.box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%); translate: -100% 0; }
+.box:hover::after { translate: 100% 0; transition: translate 0.7s; }
+@ Icon turns | A small sign makes a quarter turn, often used for plus and settings.
+button { font-size: 22px; padding: 12px 22px; border: 0; border-radius: 12px; background: #dfe9e8; }
+button span { display: inline-block; transition: rotate 0.3s; }
+button:hover span { rotate: 90deg; }
+---
+<button><span>+</span> Add photo</button>
+@ Hover, focus and press | Phones have no mouse and some people use the keyboard. Give *:focus-visible* and *:active* a look too.
+button { font-size: 22px; padding: 14px 26px; border: 0; border-radius: 12px; background: #2f6f73; color: white; transition: 0.2s; }
+button:hover { background: #245659; }
+button:focus-visible { outline: 4px solid #8fbcbf; }
+button:active { scale: 0.95; }
+---
+<button>Point, press Tab, click</button>
+? Where do you write the transition, so it is smooth in both directions? | On the normal state | Only on :hover | On the body
+? A picture should zoom but stay in its frame. What does the frame need? | overflow: hidden | position: fixed | display: none
+? Why also style :focus-visible? | People who use the keyboard have no hover | It makes the page faster | Hover needs it to work
+! Your own hover card | Make a card that rises, changes its background and gets a shadow when you point at it. It must be smooth.
+<style>
+  body { padding: 40px; font: 18px system-ui, sans-serif; }
+  .card { width: 220px; padding: 24px; background: white; border-radius: 14px; }
+
+</style>
+<div class="card"><h3>Sunday brunch</h3><p>From 10 to 2.</p></div>
+---
+<style>
+  body { padding: 40px; font: 18px system-ui, sans-serif; }
+  .card { width: 220px; padding: 24px; background: white; border-radius: 14px; transition: 0.3s; }
+  .card:hover { translate: 0 -8px; background: #eef5f5; box-shadow: 0 12px 24px rgb(0 0 0 / 0.2); }
+</style>
+<div class="card"><h3>Sunday brunch</h3><p>From 10 to 2.</p></div>
+---
+It is smooth => cssnot .card|transition-duration|0s
+It rises on hover => code \.card:hover\s*\{[^}]*(translate|transform|top|margin-top)
+The background changes on hover => code \.card:hover\s*\{[^}]*background
+It gets a shadow on hover => code \.card:hover\s*\{[^}]*box-shadow
+
 # Filters, blends and shapes | Photo effects, cut-outs and masks.
 ~ img
 img { width: 240px; }
@@ -1657,6 +2031,238 @@ contain-intrinsic-size: auto 200px;
 ---
 Media query from 400px => code @media[^{]*(min-width:\s*400px|width\s*>=\s*400px)
 Two columns inside it => code @media[^{]*\{[^}]*grid-template-columns:\s*(1fr\s+1fr|repeat\(\s*2)
+
+# CSS theory | The ideas behind CSS, and the pairs that people mix up. Good to read before an exam. | css-theory | extra
+@ What CSS is | *Cascading Style Sheets*. HTML says what things are, CSS says how they look. Keeping them apart means one file can restyle a hundred pages.
+| Good things | Limits
+| One file changes the whole site | Old browsers miss new features
+| Pages are smaller and load faster | Rules can fight each other
+| Different looks for phone, screen and paper | It cannot calculate or decide like a real programming language
+<style>
+  h2 { color: teal; }
+</style>
+<h2>One rule</h2><h2>styles every h2</h2>
+@ Names of the parts | In *p { color: red; }* the *selector* is p. Everything in the braces is the *declaration block*. *color: red* is a *declaration*. *color* is the *property* and *red* is the *value*.
+<style>
+  p { color: red; font-size: 24px; }
+</style>
+<p>One rule with two declarations</p>
+@ Versions of CSS | There is no CSS4. After CSS2 it was split into modules, and each one grows by itself.
+| Version | Year | New
+| CSS1 | 1996 | Fonts, colours, margins
+| CSS2 | 1998 | Positioning, z-index, media types
+| CSS2.1 | 2011 | Corrections
+| CSS3 and later | in modules | Rounded corners, shadows, flexbox, grid, animations, media queries
+<style>
+  p { padding: 16px; background: #dfe9e8; border-radius: 12px; box-shadow: 0 4px 10px gray; }
+</style>
+<p>Round corners and shadows came with CSS3</p>
+@ Block, inline, inline-block | Every element starts as one of these. You can change it with *display*.
+| Kind | New line? | Width and height work? | Examples
+| block | Yes, takes the full width | Yes | div, p, h1, ul, section
+| inline | No, flows in the text | No, and margin and padding do not push lines up or down | span, a, b, em
+| inline-block | No, flows in the text | Yes | button, input
+<style>
+  span { background: gold; width: 120px; height: 50px; }
+  .ib { display: inline-block; background: skyblue; }
+</style>
+<p>Text <span>inline: size ignored</span> text <span class="ib">inline-block</span> text</p>
+@ Work out the real width | With *content-box* you add everything: width + both paddings + both borders. Margin is outside and is not part of the box. With *border-box* the width is already the total.
+| Part | content-box | border-box
+| width | 200 | 200
+| padding 20 on both sides | + 40 | inside
+| border 5 on both sides | + 10 | inside
+| *Total* | *250px* | *200px*
+<style>
+  div { width: 200px; padding: 20px; border: 5px solid teal; margin: 10px; }
+  .b { box-sizing: border-box; }
+</style>
+<div>250px wide</div>
+<div class="b">200px wide</div>
+@ Margin or padding? | *Padding* is inside the border and gets the background. *Margin* is outside, always see-through, can be negative, and top and bottom margins can melt together.
+<style>
+  div { background: gold; border: 2px solid; }
+  .p { padding: 24px; }
+  .m { margin: 24px; }
+</style>
+<div class="p">padding: space inside</div>
+<div class="m">margin: space outside</div>
+@ Three ways to hide | They look alike, but they are not.
+| Code | Space stays? | Can be clicked? | Screen reader
+| *display: none* | No | No | Skips it
+| *visibility: hidden* | Yes | No | Skips it
+| *opacity: 0* | Yes | Yes | Reads it
+<style>
+  .a { display: none; } .b { visibility: hidden; } .c { opacity: 0; }
+</style>
+<p>1 <b class="a">none</b> no gap</p>
+<p>2 <b class="b">hidden</b> gap</p>
+<p>3 <b class="c">opacity</b> gap</p>
+@ Class or id? | A *class* can be on many elements, and one element can have many. An *id* is only for one element per page, and is also used for jump links and labels. For styling, use classes.
+<style>
+  .tag { background: gold; }
+  #main { color: teal; }
+</style>
+<p class="tag">Class</p><p class="tag" id="main">Same class, and one id</p>
+@ Fixed and relative units | A fixed unit is always the same. A relative unit follows something else, so pages can adapt.
+| Unit | Follows
+| px, cm, mm, in, pt | Nothing: fixed
+| % | The parent
+| em | The text size of the element (for font-size: of the parent)
+| rem | The text size of the html element, normally 16px
+| vw, vh | The screen
+| fr | Free space in a grid
+<style>
+  .big { font-size: 32px; }
+  .em { font-size: 0.5em; } .rem { font-size: 1.5rem; }
+</style>
+<div class="big">32px <span class="em">0.5em = 16px</span> <span class="rem">1.5rem = 24px</span></div>
+@ em inside em grows | *em* multiplies at every level. *rem* does not, so it is easier to control.
+<style>
+  .em { font-size: 1.4em; } .rem { font-size: 1.4rem; }
+</style>
+<div class="em">em <div class="em">em in em <div class="em">even bigger</div></div></div>
+<div class="rem">rem <div class="rem">rem in rem: the same</div></div>
+@ Percent of what? | A percent always looks at the *containing block*, normally the parent. *height: 50%* only works if the parent has a height. Percent padding and margin follow the parent's *width*, even at the top.
+<style>
+  .has { height: 120px; background: #dfe9e8; } .no { background: #f1e4d8; }
+  p { height: 50%; margin: 0; background: gold; }
+</style>
+<div class="has"><p>Half of 120px</p></div><br>
+<div class="no"><p>The parent has no height: 50% does nothing</p></div>
+@ One colon or two? | A *pseudo-class* (*:hover*) is a state of a real element. A *pseudo-element* (*::before*) is a part of it, or something added that is not in the HTML.
+<style>
+  p:hover { color: tomato; }
+  p::before { content: "★ "; color: orange; }
+</style>
+<p>Point at me</p>
+@ nth-child or nth-of-type? | *p:nth-child(2)* means: the second child, *if it is a p*. *p:nth-of-type(2)* means: the second p, whatever stands between.
+<style>
+  p:nth-child(2) { background: gold; }
+  p:nth-of-type(2) { color: tomato; }
+</style>
+<div><h3>Heading</h3><p>Second child: gold</p><p>Second p: tomato</p></div>
+@ Flexbox or grid? | *Flexbox* works in one direction, a row or a column, and the content decides the sizes. *Grid* works in rows and columns together, and the layout decides. Use flex for menus and buttons, grid for pages and galleries. You can put one in the other.
+<style>
+  .flex { display: flex; gap: 8px; } .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  i { background: #dfe9e8; padding: 10px; }
+</style>
+<div class="flex"><i>Home</i><i>About us</i><i>Shop</i></div>
+<div class="grid"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i></div>
+@ Shorthand and longhand | A shorthand sets many properties in one line. Careful: parts you leave out go back to their first value. Here *background* wipes out the picture set above it.
+<style>
+  div { height: 70px; padding: 10px; background-image: linear-gradient(teal, gold); }
+  .b { background: skyblue; }
+</style>
+<div>The blend is here</div>
+<div class="b">The shorthand removed it</div>
+@ Why z-index: 9999 can fail | Some elements start their own *stacking context*: a closed box of layers. A child can never leave the layer of its parent. It starts with position and z-index together, *opacity* below 1, *transform*, *filter* or *isolation*.
+<style>
+  div { position: relative; height: 60px; padding: 8px; }
+  .low { z-index: 1; background: gold; }
+  .low b { position: absolute; z-index: 9999; top: 40px; background: tomato; padding: 10px; }
+  .high { z-index: 2; background: rgb(135 206 235 / 0.9); }
+</style>
+<div class="low">z-index 1 <b>9999 inside 1</b></div>
+<div class="high">z-index 2 is above it</div>
+@ Floats fall out | A parent does not see the height of floated children, so it closes up. *display: flow-root* starts a *block formatting context*, which holds them. Older code uses a *clearfix* or *overflow: hidden*.
+<style>
+  div { border: 3px solid teal; margin-bottom: 70px; }
+  i { float: left; width: 60px; height: 50px; background: gold; }
+  .fix { display: flow-root; }
+</style>
+<div><i></i></div>
+<div class="fix"><i></i></div>
+@ Wrong CSS is skipped | The browser ignores a line it does not understand and goes on. It shows no error. That is why you can write a safe value first and a new one after it.
+<style>
+  p { colour: red; color: teal; width: 10 px; background: gold; background: super-new(red); }
+</style>
+<p>Teal on gold: three wrong lines were skipped</p>
+@ Browser prefixes | Before a feature was ready, browsers used their own names. Today you need them rarely. Write the normal line *last*.
+| Prefix | Browser
+| *-webkit-* | Chrome, Safari, new Edge
+| *-moz-* | Firefox
+| *-ms-* | Old Edge and Internet Explorer
+| *-o-* | Old Opera
+<style>
+  p { -webkit-user-select: none; user-select: none; background: gold; }
+</style>
+<p>You cannot select this text</p>
+@ CSS reset | Every browser has slightly different spaces and sizes. A *reset* removes them, so you start from the same place everywhere. *Normalize* is softer: it only makes browsers equal.
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+</style>
+<h2>No spaces</h2><p>left at all</p><ul><li>Bullets hang outside</li></ul>
+@ Words about responsive design | One page that fits every screen.
+| Word | Meaning
+| Viewport | The part of the page you can see
+| Breakpoint | A width where the layout changes
+| Mobile first | Write the phone design first, then add *min-width* rules
+| Desktop first | The big design first, then *max-width* rules
+| Fluid | Sizes in %, fr or vw, so things stretch
+| Adaptive | A few fixed layouts for a few widths
+<style>
+  p { background: gold; padding: 20px; }
+  @media (min-width: 500px) { p { background: skyblue; } }
+</style>
+<p>Gold on small screens, blue from 500px</p>
+@ How a browser draws a page | Changing a size makes the browser do *layout* again (reflow). Changing a colour only needs *paint*. *transform* and *opacity* need neither, so they are the smoothest to animate.
+| Step | What happens
+| 1. DOM | HTML becomes a tree of elements
+| 2. CSSOM | CSS becomes a tree of rules
+| 3. Render tree | Both together, without hidden things
+| 4. Layout | Where is everything, and how big?
+| 5. Paint | Colours, text, shadows
+| 6. Composite | Layers are put together on the screen
+<style>
+  div { width: 60px; height: 60px; background: teal; animation: go 1s infinite alternate; }
+  @keyframes go { to { transform: translateX(150px); } }
+</style>
+<div></div>
+@ link or @import? | Both load a CSS file. *<link>* files load at the same time. *@import* files wait for each other, so the page is slower. *@import* must stand at the very top of the CSS. The practice file *teal.css* makes p teal.
+<link rel="stylesheet" href="teal.css">
+<p>Loaded with link</p>
+@ Good names: BEM | A way to name classes so everybody understands them. *block__element--modifier*: the thing, a part of it, a different version.
+<style>
+  .card { padding: 16px; background: #dfe9e8; }
+  .card__title { font-size: 24px; }
+  .card--dark { background: #2f6f73; color: white; }
+</style>
+<div class="card"><div class="card__title">Block and element</div></div>
+<div class="card card--dark"><div class="card__title">With a modifier</div></div>
+? What does CSS stand for? | Cascading Style Sheets | Creative Style System | Computer Style Sheets
+? width 200px, padding 20px, border 5px, content-box. How wide is the box? | 250px | 200px | 225px
+? Which one hides an element but keeps its space? | visibility: hidden | display: none | float: none
+? Which unit follows the text size of the html element? | rem | em | px
+? Which is an inline element? | span | div | p
+? How many times may the same id be on one page? | Once | Twice | As often as you like
+? In p { color: red; } what is color? | The property | The value | The selector
+? Which is the best to animate? | transform | width | margin
+? When does height: 50% work? | When the parent has a height | Always | Only on images
+! Exactly 300px | The box must be *300px* wide in total, with *20px* padding and a *5px* border. Now it is 350px. Keep all the numbers and add one line.
+<style>
+  .box {
+    width: 300px;
+    padding: 20px;
+    border: 5px solid teal;
+  }
+</style>
+<div class="box">300px in total</div>
+---
+<style>
+  .box {
+    width: 300px;
+    padding: 20px;
+    border: 5px solid teal;
+    box-sizing: border-box;
+  }
+</style>
+<div class="box">300px in total</div>
+---
+Padding and border fit inside => css .box|box-sizing|border-box
+Still 300px => css .box|width|300px
+Still 20px padding => css .box|padding-left|20px
+Still a 5px border => css .box|border-left-width|5px
 
 # Functions and maths | CSS can calculate. These go where a value goes.
 ~ .box
@@ -1860,6 +2466,12 @@ button { anchor-name: --b; }
 .box { font-palette: --warm; }
 @ Vendor prefixes | Old tests by browser makers: *-webkit-*, *-moz-*, *-ms-*, *-o-*. Tools add them for you. Still useful: *-webkit-text-fill-color*, *-webkit-box-reflect*, *-webkit-tap-highlight-color*, *-webkit-text-security*, *::-webkit-scrollbar*.
 .box { font-size: 40px; background: linear-gradient(red, blue); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+@+ :scope | The place where you start. Inside *@scope* it is the element of the scope itself. In JavaScript, *box.querySelectorAll(':scope > p')* means direct children of box.
+<style>
+  @scope (.card) { :scope { background: #dfe9e8; padding: 16px; } p { color: teal; } }
+</style>
+<div class="card"><p>Inside the scope</p></div>
+<p>Outside</p>
 ? When does :user-invalid start to match? | After the person has used the field | As soon as the page opens | Never
 ? Which asks if JavaScript is on? | @media (scripting: enabled) | @supports (js) | :javascript
 ! Polite styles | Make the box *skyblue* if the device has a mouse that can hover (*any-hover: hover*), and give it a border when *prefers-contrast* is *more*.
@@ -2003,6 +2615,16 @@ section { container: card / inline-size; }
 transition-behavior: allow-discrete;
 @ interactivity, reading-flow, margin-trim | Very new. *interactivity: inert* switches a part off, *reading-flow* fixes Tab order in flex and grid, *margin-trim* removes the outer margins of children (Safari).
 interactivity: inert;
+@+ forced-color-adjust | Some people use a mode where the computer picks all colours, for strong contrast. *none* keeps your colours in one place, for example in a colour picker. You can test for the mode with *@media (forced-colors: active)*.
+<style>
+  .swatch { width: 80px; height: 80px; background: tomato; forced-color-adjust: none; }
+</style>
+<div class="swatch"></div>
+@+ One direction only | Many scrolling and background properties also exist for one direction: *overscroll-behavior-x*, *overflow-y*, *background-position-x*, *scroll-margin-top*, *scroll-padding-left*.
+<style>
+  div { height: 100px; overflow-y: scroll; overflow-x: hidden; overscroll-behavior-y: contain; background: linear-gradient(teal, teal) no-repeat; background-size: 20px 100%; background-position-x: right; }
+</style>
+<div><p style="height: 300px">Scroll me</p></div>
 ? What is border-top-color? | One part of the border shorthand | A new kind of border | An SVG property
 ? Which property colours the inside of an SVG shape? | fill | background | paint
 ! Style the drawing | With CSS only, make the circle *gold* inside, with a *tomato* outline that is *10px* thick.

@@ -49,6 +49,21 @@ bg-[#ff6b4a] w-[217px] p-[13px] text-[22px] grid-cols-[1fr_2fr]
 <div class="bg-gray-300 p-6 m-6"><div class="-mt-10 -ml-10 bg-teal-500 p-4 w-32">Pulled out</div></div>
 @ Important | Add *!* at the end to beat other rules.
 <p class="text-red-600! text-3xl" style="color: blue">Red beats the inline blue</p>
+@+ Which class wins? | Tailwind classes all have the same strength, so the later one *in Tailwind's CSS file* wins. The order inside *class="..."* does nothing. So never put two classes for the same thing on one element. States come after normal classes, larger screens after smaller ones.
+| Strength | Example
+| 1. Strongest | *bg-red-500!* with the exclamation mark
+| 2. | *style="..."*
+| 3. | *hover:*, *md:* and other prefixes, while they are active
+| 4. | *bg-red-500*
+| 5. Weakest | Your CSS inside *@layer base*
+<div class="p-2 p-8 bg-teal-100 mb-3">p-2 p-8</div>
+<div class="p-8 p-2 bg-teal-100">p-8 p-2: the same result</div>
+@+ Tailwind, plain CSS or Bootstrap? | All three end as CSS. They differ in who decides the look.
+| Way | Good | Weak
+| Plain CSS | Full control, nothing to install | You invent names, files grow
+| Tailwind | Fast, own design, only used classes are kept | Long class lists, needs a build step
+| Bootstrap | Finished buttons and menus at once | Many sites look the same
+<button class="bg-teal-700 text-white px-4 py-2 rounded-lg">Built from small classes</button>
 ? How many pixels is p-4? | 16px | 4px | 40px
 ? How do you write an exact width of 217px? | w-[217px] | w-217px | w:217
 ! First utilities | Give the box a *bg-teal-600* background, white text, *p-6* padding and *rounded-xl* corners. Use classes only.

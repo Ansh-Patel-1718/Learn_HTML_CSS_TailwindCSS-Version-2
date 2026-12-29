@@ -41,7 +41,7 @@ const rank = (list, w, max = 60) => { // names that start with the word first, t
 function values(prop) {
   const r = known.get(prop); if (!r) return [];
   const ok = v => { try { return CSS.supports(prop, v); } catch { return true; } };
-  const out = [...(MORE[prop] || []), ...r[1].filter(v => v !== '20px' && v !== 'tomato' && !/^(transparent|currentColor)$/.test(v) && ok(v))].map(t => ({ t }));
+  const said = VALUES.css[prop] || [], out = [...said.map(x => ({ t: x.v, d: x.m, ...(CSS.supports('color', x.v) && { swatch: x.v }) })), ...[...(MORE[prop] || []), ...r[1].filter(v => v !== '20px' && v !== 'tomato' && !/^(transparent|currentColor)$/.test(v) && ok(v))].map(t => ({ t }))];
   const tint = r[2].includes('<color>') || TINTED.test(prop);
   if (tint) out.push(...COLOURS.map(t => ({ t, swatch: t })));
   return { list: out.filter((x, i) => out.findIndex(y => y.t === x.t) === i), tint };
@@ -103,7 +103,7 @@ function look(force) {
     return { word, kind: 'class', quiet: !word, items: word ? rank(twClasses(), word, 80) : twClasses().slice(0, 60) };
   }
   const list = VALS[`${tag} ${name}`] || (name === 'type' ? '' : VALS[name]) || '';
-  return list && !/\s/.test(val) ? { word: val, kind: 'choice', items: rank(W(list).map(t => ({ t })), val) } : null;
+  return list && !/\s/.test(val) ? { word: val, kind: 'choice', items: rank(W(list).map(t => ({ t, d: (VALUES.html[`${tag}:${name}`] || VALUES.html[name])?.find(x => x.v === t)?.m })), val) } : null;
 }
 
 // ---------- the list on screen ----------

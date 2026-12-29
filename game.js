@@ -15,16 +15,18 @@ for (const w of WORLDS) {
   let L, tpl = {}, cur;
   const blocks = [];
   for (const line of w.text.split('\n')) {
-    const m = /^([#@?!~])(?: (.*))?$/.exec(line);
+    const m = /^(@\+|[#@?!~])(?: (.*))?$/.exec(line); // "@+" is a card added later: it can stand anywhere and is not needed for the star
     if (m) blocks.push(cur = { k: m[1], h: (m[2] || '').split(' | '), b: [] }); else if (cur) cur.b.push(line);
   }
   for (const { k, h, b } of blocks) {
+    const facts = k[0] === '@' ? b.splice(0, Math.max(b.findIndex(l => !l.startsWith('| ')), 0)).map(l => l.slice(2).split(' | ')) : []; // lines that start with | are a small table
     const body = b.join('\n').replace(/^\n+|\s+$/g, '');
-    if (k === '#') { L = { id: w.id + '-' + slug(h[0]), title: h[0], intro: h[1], world: w, cards: [], quiz: [], n: w.lessons.length + 1 }; w.lessons.push(L); LESSONS.push(L); tpl = {}; }
+    if (k === '#') { L = { extra: h[3] === 'extra', id: w.id + '-' + (h[2] || slug(h[0])), // a third part keeps the old address when a level gets a new name
+       title: h[0], intro: h[1], world: w, cards: [], quiz: [], n: w.lessons.length + 1 }; w.lessons.push(L); LESSONS.push(L); tpl = {}; }
     if (k === '~') { const [css, html] = body.includes('\n---\n') ? body.split('\n---\n') : ['', body]; tpl = { sel: h[0], css, html }; }
     if (k === '@' && w.id === 'design') { const c = designCard(L, h, body); L.cards.push(c); CARDS.push(c); }
-    else if (k === '@') {
-      const c = { id: L.id + '/' + slug(h[0]) + '-' + L.cards.length, name: h[0], desc: h.slice(1).join(' | '), code: expand(w.id, body, tpl), own: w.id === 'tw' && !body.startsWith('<') ? body : '', tpl, parts: w.id === 'css' ? partsOf(body, tpl) : null, lesson: L };
+    else if (k[0] === '@') {
+      const extra = k === '@+', c = { extra, facts, id: L.id + '/' + slug(h[0]) + '-' + (extra ? 'x' : L.cards.filter(c => !c.extra).length), name: h[0], desc: h.slice(1).join(' | '), code: expand(w.id, body, tpl), own: w.id === 'tw' && !body.startsWith('<') ? body : '', tpl, parts: w.id === 'css' ? partsOf(body, tpl) : null, lesson: L };
       L.cards.push(c); CARDS.push(c);
     }
     if (k === '?') L.quiz.push({ q: h[0], opts: h.slice(1) });
@@ -65,7 +67,7 @@ const day = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getD
 const streak = () => { let n = 0; const d = new Date(); if (!S.days.includes(day(d))) d.setDate(d.getDate() - 1); while (S.days.includes(day(d))) { n++; d.setDate(d.getDate() - 1); } return n; };
 const levelAt = x => Math.floor(Math.sqrt(x / 60)) + 1;
 const seenIn = L => L.cards.filter(c => S.seen[c.id]).length;
-const stars = L => (seenIn(L) === L.cards.length) + !!S.quiz[L.id] + !!S.built[L.id];
+const stars = L => L.cards.every(c => c.extra || S.seen[c.id]) + !!S.quiz[L.id] + !!S.built[L.id];
 const worldPct = w => Math.round(w.lessons.reduce((a, L) => a + stars(L), 0) / w.lessons.length / 3 * 100);
 const nextLesson = () => LESSONS.find(L => stars(L) < 3);
 const BADGES = [
@@ -153,6 +155,7 @@ function movie() { // records a two-second clip from a canvas
 // ---------- the preview frame ----------
 const HELPER = `(() => {
   let added = [], insp = false, hot;
+  const SHEETS = { 'tomato.css': 'p { color: tomato; }', 'teal.css': 'p { color: teal; }' }; // two practice files for <link>
   const send = m => parent.postMessage(m, '*');
   const run = s => { const n = document.createElement('script'); for (const a of s.attributes) n.setAttribute(a.name, a.value); n.textContent = s.type === 'module' ? s.textContent : '{' + s.textContent + '\\n}'; return n; };
   const attrs = (to, from) => { for (const a of [...to.attributes]) to.removeAttribute(a.name); for (const a of from.attributes) to.setAttribute(a.name, a.value); };
@@ -160,7 +163,7 @@ const HELPER = `(() => {
     const d = new DOMParser().parseFromString(html, 'text/html');
     attrs(document.documentElement, d.documentElement); attrs(document.body, d.body);
     added.forEach(n => n.remove()); added = [];
-    for (const n of [...d.head.children]) { if (/^(BASE|LINK)$/.test(n.tagName) || n.httpEquiv || (n.tagName === 'SCRIPT' && n.src)) continue; const c = n.tagName === 'SCRIPT' ? run(n) : document.adoptNode(n); added.push(c); document.head.append(c); }
+    for (let n of [...d.head.children]) { const file = n.tagName === 'LINK' && SHEETS[n.getAttribute('href')]; if (file && n.rel === 'stylesheet') { n = d.createElement('style'); n.textContent = file; } if (/^(BASE|LINK)$/.test(n.tagName) || n.httpEquiv || (n.tagName === 'SCRIPT' && n.src)) continue; const c = n.tagName === 'SCRIPT' ? run(n) : document.adoptNode(n); added.push(c); document.head.append(c); }
     document.body.replaceChildren(...[...d.body.childNodes].map(n => document.adoptNode(n)));
     for (const s of document.body.querySelectorAll('script')) if (!s.src) s.replaceWith(run(s));
     if (fresh) { scrollTo(0, 0); const f = document.querySelector('[autofocus]'); if (f) f.focus(); }
@@ -320,10 +323,15 @@ const SCENES = {
   design: `<rect width="1200" height="800" fill="#ece2e3"/><circle cx="905" cy="150" r="66" fill="#f7efec"/><path d="M0 300c150-90 300-80 460-10s320 40 460-40 200-20 280 10v540H0z" fill="#dfd0d3"/><path d="M0 430c220-110 420-60 640 0s380 10 560-60v430H0z" fill="#cfbabf"/><g><path d="M770 330l170-78 170 78z" fill="#a98a92"/><path d="M786 330h308v24H786zM780 520h320v22H780z" fill="#f3e9e8"/><path d="M800 354h280v166H800z" fill="#c2a7ad"/><g fill="#f3e9e8"><path d="M812 354h22v166h-22zM872 354h22v166h-22zM986 354h22v166h-22zM1046 354h22v166h-22z"/></g><path d="M914 520v-84q26-34 52 0v84z" fill="#7d5f68"/></g><path d="M0 590c260-90 480 20 720-30s360-40 480 0v240H0z" fill="#b99ea5"/><path d="M0 710c300-60 700 40 1200-20v120H0z" fill="#9c7f88"/><g fill="none" stroke="#7d5f68" stroke-width="8" stroke-linecap="round"><path d="M96 700l34-130 34 130M130 570v110"/><path d="M1050 716l28-104 28 104M1078 612v90"/></g><path d="M84 580h92v66H84z" fill="#f7efec"/><path d="M92 588h76v50H92z" fill="#a9bcc4"/><path d="M92 638l26-28 18 16 14-12 18 24z" fill="#7f9a8e"/><path d="M1040 622h76v52h-76z" fill="#f7efec"/><path d="M1047 629h62v38h-62z" fill="#d9b9a6"/><circle cx="1078" cy="648" r="11" fill="#a3646c"/>`,
   tw: `<rect width="1200" height="800" fill="#e3e1eb"/><path d="M0 330L170 90l120 160 130-190 200 290 150-210 160 200 130-150 140 160v450H0z" fill="#d0ccdd"/><path d="M170 90l50 68-34-8-22 22-34-26zM420 60l56 82-40-14-24 26-42-24zM770 140l48 62-40-8-34 14z" fill="#fff"/><path d="M0 460l210-190 190 170 220-220 230 230 160-140 190 170v330H0z" fill="#b7b1ca"/><path d="M620 220l230 230 60 360H620z" fill="#a59eba" opacity=".6"/><path d="M0 600c240-90 440 20 680-30s380-50 520 0v240H0z" fill="#958daf"/><path d="M0 720c300-50 700 30 1200-20v110H0z" fill="#7b739a"/><g fill="#fff"><path d="M1070 560l10-170h10l10 170z"/><path d="M1085 392l-8-92h16zM1085 392l84 38-8 14zM1085 392l-76 52-8-14z"/></g><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"><path d="M60 210h150q30 0 30-24t-26-22M90 240h220"/><path d="M640 90h140q28 0 28-22t-24-20"/></g>`,
 };
+const area = (w, extra = '') => `<section class="world" id="w-${w.id}" style="--w:${COLORS[w.id]}"><svg viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">${SCENES[w.id]}</svg><div class="in"><div class="sign"><h2>${w.place}: ${w.name}</h2><p>${esc(w.about)}</p><span class="bar"><i style="width:${worldPct(w)}%"></i></span><small>${w.lessons.reduce((a, L) => a + stars(L), 0)} of ${w.lessons.length * 3} stars</small>${extra}</div><div class="trail"></div></div></section>`;
+function design() { // the Design world on its own page, opened from the menu
+  const w = WORLDS.find(w => w.id === 'design'), nx = w.lessons.find(l => stars(l) < 3) || w.lessons[0];
+  page(area(w, `<a class="btn go" style="margin-top:12px" href="#${nx.id}">${w.lessons.some(l => seenIn(l)) ? 'Continue' : 'Start'}: ${esc(nx.title)}</a>`)); $('#w-design').classList.add('alone'); trails();
+}
 function map() {
   const nx = nextLesson(), started = S.xp > 0;
   page(`<section class="hero"><div class="sun"></div><div class="in"><div class="txt"><h1>Learn HTML, CSS, Tailwind and design by playing</h1><p>Click a tag, watch it work, change it, then build something with it. ${LESSONS.length} levels and ${CARDS.length} live cards, starting from zero.</p><div class="row"><a class="btn go" href="#${nx ? nx.id : 'project'}">${started ? (nx ? `Continue: ${esc(nx.title)}` : 'Build your final project') : 'Start level 1'}</a><a class="btn" href="#library">Look up a tag</a></div></div><svg class="pal" viewBox="0 0 100 100" role="img" aria-label="Divvy, the little code robot"><use href="#divvy"/></svg></div></section>` +
-    WORLDS.map(w => `<section class="world" id="w-${w.id}" style="--w:${COLORS[w.id]}"><svg viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">${SCENES[w.id]}</svg><div class="in"><div class="sign"><h2>${w.place}: ${w.name}</h2><p>${esc(w.about)}</p><span class="bar"><i style="width:${worldPct(w)}%"></i></span><small>${w.lessons.reduce((a, L) => a + stars(L), 0)} of ${w.lessons.length * 3} stars</small></div><div class="trail"></div></div></section>`).join('') +
+    WORLDS.map(w => area(w)).join('') +
     `<section class="world" style="--w:#56697b"><svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true"><rect width="1200" height="420" fill="#d8dfe5"/><circle cx="880" cy="250" r="120" fill="#e9eeec"/><path d="M0 300c200-70 420 20 640-20s380-30 560 10v130H0z" fill="#b1bdc9"/><path d="M700 330V170h40v-40h30v40h40v-80l50-50 50 50v80h40v-40h30v40h40v160z" fill="#76879a"/><path d="M860 40V6l44 14-44 14" fill="#e9eeec"/><path d="M835 330v-60q25-34 50 0v60zM752 200h18v30h-18zM950 200h18v30h-18zM850 120h20v34h-20z" fill="#e9eeec"/><path d="M0 350c300-50 700 40 1200-20v90H0z" fill="#5f7184"/></svg><div class="in" style="padding-bottom:150px"><div class="sign"><h2>Final project: your own website</h2><p>${openProject() ? (S.proj?.done ? 'Finished! You can still open and change it.' : `It is open. Use everything you learned in ${PJ.length} steps.`) : `Finish the ${CODE.length} HTML, CSS and Tailwind levels to open the castle. Then build a complete website by yourself.`}</p><a class="btn" href="#project">${openProject() ? 'Open the project' : 'See what you will build'}</a></div></div></section>`);
   trails();
 }
@@ -350,7 +358,7 @@ function lesson(les, st = 'learn', card) {
 }
 function lessonHead() {
   const b = (k, n, t, ok) => `<button type="button" data-step="${k}" aria-pressed="${step === k}"><i>${ok ? '✓' : n}</i>${t}</button>`;
-  head(COLORS[L.world.id], `<div class="row"><div><a class="back" href="#map">${L.world.name}</a><h1>${esc(L.title)}</h1></div><div class="steps">${b('learn', 1, `Learn <small>${seenIn(L)}/${L.cards.length}</small>`, seenIn(L) === L.cards.length)}${b('quiz', 2, 'Quiz', S.quiz[L.id])}${b('build', 3, 'Build', S.built[L.id])}</div></div>`);
+  head(COLORS[L.world.id], `<div class="row"><div><a class="back" href="#${L.world.id === 'design' ? 'design' : 'map'}">${L.world.name}</a><h1>${esc(L.title)}</h1></div><div class="steps">${b('learn', 1, `Learn <small>${seenIn(L)}/${L.cards.length}</small>`, seenIn(L) === L.cards.length)}${b('quiz', 2, 'Quiz', S.quiz[L.id])}${b('build', 3, 'Build', S.built[L.id])}</div></div>`);
 }
 $('#head').onclick = e => { const s = e.target.closest('[data-shelf]'); if (s) { shelf = s.dataset.shelf; return library(); } const b = e.target.closest('[data-step]'); if (b) { lesson(L, b.dataset.step); scrollTo(0, 0); } };
 let writing = false; // false: look at the card, true: write it yourself
@@ -362,6 +370,7 @@ function learn() {
   $('#ctx').innerHTML = '<div class="say"></div>';
   card();
 }
+const factTable = ([h, ...rows]) => `<div class="facts"><table><thead><tr>${h.map(x => `<th scope="col">${fmt(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${fmt(x)}</td>` : `<th scope="row">${fmt(x)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 function card(write = false) {
   const c = L.cards[ci], D = drill(c), nextName = ci < L.cards.length - 1 ? 'Next' : S.quiz[L.id] ? 'Go to the build' : 'Take the quiz', w = L.world.id;
   writing = write && !!D; onChange = null; beep('tick');
@@ -374,7 +383,7 @@ function card(write = false) {
   $('#typeit').hidden = writing;
   if (!writing) {
     const main = mainWhy(c), long = (main.match(/class="www"/g) || []).length > 2;
-    $('.say').innerHTML = `${tabs}<div class="two-up"><div><h2>${esc(c.name)}</h2><p>${fmt(c.desc)}</p></div>${long || !main ? '' : `<div class="aside">${main}</div>`}</div>`; $('#below').innerHTML = (long ? `<div class="wide">${main}</div>` : '') + restWhy(c); wireTabs();
+    $('.say').innerHTML = `${tabs}<div class="two-up"><div><h2>${esc(c.name)}</h2><p>${fmt(c.desc)}</p></div>${long || !main ? '' : `<div class="aside">${main}</div>`}</div>${c.facts?.length ? factTable(c.facts) : ''}`; $('#below').innerHTML = allValues(c) + (long ? `<div class="wide">${main}</div>` : '') + restWhy(c); wireTabs(); setTimeout(markValues);
     const first = D && !S.wrote[c.id];
     $('#moves').innerHTML = `<button type="button" id="prev" ${ci ? '' : 'disabled'}>Back</button><span></span>${first ? `<button type="button" id="next">Skip</button><button type="button" class="go" id="mine">Now ${c.fix ? 'fix' : 'write'} it yourself</button>` : `<button type="button" class="go" id="next">${nextName}</button>`}`;
     $('#prev').onclick = () => { ci--; card(); }; $('#next').onclick = leave; if (first) $('#mine').onclick = () => { card(true); scrollTo(0, 0); };
@@ -430,7 +439,7 @@ function question(el, q, done) {
 }
 function quiz() {
   work('solo'); lessonHead();
-  const good = goodCards(L.cards);
+  const good = L.quiz.length > 5 ? [] : goodCards(L.cards); // theory levels bring enough questions of their own
   const qs = shuffle([...L.quiz, ...pick(good, 3).map(c => askCard(c, L.cards.length > 3 ? L.cards : CARDS.filter(x => x.lesson.world === L.world)))]);
   let i = 0, hearts = 3, right = 0;
   const next = () => {
@@ -498,6 +507,95 @@ function mainWhy(c) {
   if (c.lesson.world.id === 'html') return ownTags(c).slice(0, 6).map((t, i, a) => `<div class="www">${a.length > 1 ? `<h3>&lt;${t}&gt;</h3><p>${esc(WT[t].what)}</p>` : ''}${WW(WT[t].why, WT[t].when)}</div>`).join('');
   return '';
 }
+
+// ---------- every value of a property, an attribute or a class family: click one to try it ----------
+const FN = { transform: /^(translate|rotate|scale|skew|matrix|perspective)/, filter: /^(blur|brightness|contrast|grayscale|sepia|saturate|hue-rotate|invert|drop-shadow)$/ };
+const quoteRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const cssPart = code => { const i = code.indexOf('/* new */'), a = i < 0 ? Math.max(code.indexOf('<style>'), 0) : i, z = code.indexOf('</style>', a); return [a, z < 0 ? code.length : z]; };
+const declRe = p => new RegExp(`((?:^|[{;\\s])${quoteRe(p)}\\s*:\\s*)((?:"[^"]*"|\\((?:[^()]|\\([^()]*\\))*\\)|[^;{}"()])+)`);
+const nowIs = (code, kind, key) => {
+  if (kind === 'css') { const [a, z] = cssPart(code); return declRe(key).exec(code.slice(a, z))?.[2].trim(); }
+  if (kind === 'html') { const [tag, at] = key.split(':'); return new RegExp(`<${tag}\\b[^>]*?\\s${at}(?:="([^"]*)")?(?=[\\s>/])`).exec(code)?.[1]; }
+};
+function withValue(code, kind, key, v, old) {
+  if (kind === 'html') { const [tag, at] = key.split(':'); return code.replace(new RegExp(`(<${tag}\\b[^>]*?\\s)${at}(="[^"]*")?(?=[\\s>/])`), (m, a) => `${a}${at}="${v}"`); }
+  if (kind === 'tw') return code.replace(new RegExp(`(class="(?:[^"]*\\s)?)${quoteRe(old)}(?=[\\s"])`), (m, a) => a + v);
+  const [a, z] = cssPart(code), part = code.slice(a, z), re = declRe(key);
+  if (re.test(part)) return code.slice(0, a) + part.replace(re, (m, x) => x + v) + code.slice(z);
+  const i = part.indexOf('}'); if (i < 0) return code; // not written yet: add it to the first rule
+  const line = part.slice(0, i), many = /\n\s*$/.test(line);
+  return code.slice(0, a) + line.trimEnd().replace(/([^;{])$/, '$1;') + (many ? `\n  ${key}: ${v};\n` : ` ${key}: ${v}; `) + part.slice(i) + code.slice(z);
+}
+function valueList(kind, key, items, open) {
+  const name = kind === 'tw' ? key : key.split(':').pop(), run = /timing-function/.test(key);
+  const tip = /^transition/.test(key) ? 'Click one, then point at the box in the preview.' : 'Click one to try it in the preview.';
+  return `<details class="values" data-kind="${kind}" data-key="${esc(key)}" ${open ? 'open' : ''}><summary><code>${esc(name)}</code> ${items.length} ${kind === 'tw' ? 'choices' : 'values'} and what they do</summary><p>${tip}</p><div class="vlist">${items.map(x => `<button type="button" data-v="${esc(x.v)}" aria-pressed="false"><b>${esc(x.v)}</b><span>${esc(x.m)}</span>${run ? `<i style="animation-timing-function:${esc(x.v)}"></i>` : ''}</button>`).join('')}</div></details>`;
+}
+const cssNames = c => { // the properties a card is about, read from its name
+  if (c.facts?.length || /theory|which-css/.test(c.lesson.id)) return [];
+  if (/^[:@<.#]/.test(c.name) && !/^@keyframes/.test(c.name)) return [];
+  const out = new Set(); if (c.name.startsWith('@keyframes')) out.add('animation');
+  for (const [, w, f] of c.name.replace(/\s\([^)]*\)/g, '').matchAll(/(?<![A-Za-z])([a-z][a-z-]*)(\(?)/g)) { const k = f ? Object.keys(FN).find(k => FN[k].test(w)) : w; if (k && VALUES.css[k]) out.add(k); }
+  return [...out];
+};
+const firstDecl = css => /(?:^|[\s{;])([a-z][a-z-]*):\s*([^;]+)/.exec(css) || [];
+// Tailwind's own sizes, so a class can be explained in pixels
+const zip = (names, vals) => Object.fromEntries(names.split(' ').map((n, i) => [n, vals[i]]));
+const TWS = {
+  radius: zip('xs sm md lg xl 2xl 3xl 4xl', [2, 4, 6, 8, 12, 16, 24, 32]), text: zip('xs sm base lg xl 2xl 3xl 4xl 5xl 6xl 7xl 8xl 9xl', [12, 14, 16, 18, 20, 24, 30, 36, 48, 60, 72, 96, 128]),
+  container: zip('3xs 2xs xs sm md lg xl 2xl 3xl 4xl 5xl 6xl 7xl', [256, 288, 320, 384, 448, 512, 576, 672, 768, 896, 1024, 1152, 1280]), blur: zip('xs sm md lg xl 2xl 3xl', [4, 8, 12, 16, 24, 40, 64]),
+  'font-weight': zip('thin extralight light normal medium semibold bold extrabold black', [100, 200, 300, 400, 500, 600, 700, 800, 900]), tracking: zip('tighter tight normal wide wider widest', ['-0.05em', '-0.025em', '0', '0.025em', '0.05em', '0.1em']), leading: zip('tight snug normal relaxed loose', [1.25, 1.375, 1.5, 1.625, 2]),
+};
+const TWSAY = {
+  'animate-bounce': 'Jumps up and down.', 'animate-ping': 'Grows and fades like a radar ring.', 'animate-pulse': 'Fades in and out. For loading boxes.', 'animate-spin': 'Turns for ever. For loading signs.', 'animate-none': 'No animation.',
+  'aspect-video': 'A video shape, 16 by 9.', 'font-sans': 'Plain letters.', 'font-serif': 'Letters with small feet.', 'font-mono': 'Every letter has the same width.',
+  'ease-in': 'Starts slow and gets faster.', 'ease-out': 'Starts fast and slows down.', 'ease-in-out': 'Slow at both ends.', 'ease-linear': 'The same speed all the way.', 'shadow-inner': 'A soft shadow inside.', 'shadow-none': 'No shadow.',
+  'contain-size': 'Its size does not depend on what is inside.', 'contain-inline-size': 'Its width does not depend on what is inside.', 'contain-layout': 'The layout stays inside.', 'contain-paint': 'Nothing is drawn outside the box.', 'contain-style': 'Counters stay inside.',
+  'touch-pan-x': 'A finger can scroll sideways.', 'touch-pan-y': 'A finger can scroll up and down.', 'touch-pan-up': 'A finger can scroll up.', 'touch-pan-down': 'A finger can scroll down.', 'touch-pan-left': 'A finger can scroll left.', 'touch-pan-right': 'A finger can scroll right.', 'touch-pinch-zoom': 'Two fingers can zoom.',
+};
+const BIG = { '2xs': 'Almost invisible', xs: 'Tiny', sm: 'Small', md: 'Medium', lg: 'Large', xl: 'Very large', '2xl': 'The largest' }, SIDE = { t: 'top', b: 'bottom', l: 'left', r: 'right', tl: 'top left', tr: 'top right', bl: 'bottom left', br: 'bottom right' };
+function twSay(name, p, v = '') {
+  if (TWSAY[name]) return TWSAY[name]; const last = name.split('-').pop(); let m;
+  if (m = /^bg-(linear|gradient)-to-(\w+)$/.exec(name)) return `The blend goes to the ${SIDE[m[2]]}.`;
+  if (m = /^(drop-|inset-|text-)?shadow(?:-(\w+))?$/.exec(name)) return BIG[m[2] || 'sm'] ? `${BIG[m[2] || 'sm']} ${m[1] === 'inset-' ? 'shadow inside' : m[1] === 'text-' ? 'shadow behind the letters' : 'shadow'}.` : 'No shadow.';
+  if (m = /^(backdrop-)?blur(?:-(\w+))?$/.exec(name)) { const n = TWS.blur[m[2] || 'sm']; return n ? `Blurs ${m[1] ? 'what is behind ' : ''}by ${n}px.` : 'No blur.'; }
+  if (m = /^bg-(conic|linear|radial)(?:-(\d+))?$/.exec(name)) return { conic: 'The blend goes around a circle', linear: 'The blend goes in a straight line', radial: 'The blend goes from the middle out' }[m[1]] + (m[2] ? `, starting at ${m[2]} degrees.` : '.');
+  if (m = /^(?:backdrop-)?hue-rotate-(\d+)$/.exec(name)) return `Moves every colour ${m[1]} degrees around the colour circle.`;
+  if (m = /^(?:backdrop-)?(contrast|brightness|saturate|grayscale|invert|sepia)(?:-(\d+))?$/.exec(name)) return `${{ contrast: 'Light and dark', brightness: 'Light', saturate: 'Colour strength', grayscale: 'Black and white', invert: 'Opposite colours', sepia: 'Old brown photo' }[m[1]]}: ${m[2] || 100}%.`;
+  if (/infinity/.test(v)) return 'As round as possible: a pill or a circle.';
+  if (m = /^var\(--(radius|text|container|font-weight|tracking|leading)-(\w+)\)$/.exec(v)) { const n = TWS[m[1]][m[2]]; if (n !== undefined) return `${p}: ${n}${/radius|text|container/.test(m[1]) ? 'px' : ''}`; }
+  if (m = /^calc\(var\(--spacing\) \* (-?[\d.]+)\)$/.exec(v)) return `${p}: ${m[1] * 4}px`;
+  if (/style$/.test(p) && /^\d+$/.test(last)) return `${last}px thick.`;
+  return /var\(|calc\(/.test(v) ? `${name.replace(/-/g, ' ')}.` : `${p}: ${v}`;
+}
+function twFamilies(c) {
+  const out = [], done = new Set();
+  for (const k of c.own.split(/\s+/)) {
+    const hit = REF.tw.find(r => r[0] === k); if (!hit || hit[2]) continue; const [, p] = firstDecl(hit[1]), stem = k.includes('-') ? k.slice(0, k.lastIndexOf('-') + 1) : ''; if (!p || done.has(p + stem)) continue; done.add(p + stem);
+    let all = REF.tw.filter(r => !r[2] && firstDecl(r[1])[1] === p && r[0].startsWith(stem) && !/^-|\[/.test(r[0]));
+    if (all.length > 18) { const n = all.length / 18; all = all.filter((r, i) => r[0] === k || (i / n | 0) !== ((i - 1) / n | 0)); }
+    if (all.length > 2) out.push({ key: k, items: all.map(r => { const v = firstDecl(r[1])[2]?.trim(), m = VALUES.css[p]?.find(x => x.v === v)?.m; return { v: r[0], m: m || twSay(r[0], p, v) }; }) });
+  }
+  return out.slice(0, 3);
+}
+function allValues(c) {
+  const w = c.lesson.world.id;
+  if (w === 'css') return cssNames(c).map(p => valueList('css', p, VALUES.css[p], true)).join('');
+  if (w === 'tw') return twFamilies(c).map(f => valueList('tw', f.key, f.items, true)).join('');
+  if (w !== 'html') return '';
+  const seen = new Set(), own = ownTags(c), out = [], d = new DOMParser().parseFromString(c.code.replace(/<!--[\s\S]*?-->/g, ''), 'text/html');
+  for (const e of d.querySelectorAll('*')) for (const { name: a } of e.attributes) {
+    const k = `${e.localName}:${a}`, list = VALUES.html[k] || VALUES.html[a], named = new RegExp(`(^|[^\\w-])${a}($|[^\\w-])`).test(c.name + ' ' + c.desc); if (!list || seen.has(k) || !(named || own.includes(e.localName))) continue; seen.add(k);
+    out.push([named, valueList('html', k, list, named && !/^type="/.test(c.name))]);
+  }
+  return out.sort((a, b) => b[0] - a[0]).map(x => x[1]).join('');
+}
+function markValues() { $$('.values').forEach(d => { const is = d.dataset.kind === 'tw' ? d.dataset.key : nowIs(code(), d.dataset.kind, d.dataset.key); d.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === is)); }); }
+$('#below').addEventListener('click', e => {
+  const b = e.target.closest('.vlist button'); if (!b) return; const d = b.closest('.values'), { kind, key } = d.dataset; beep('tick');
+  setCode(withValue(code(), kind, key, b.dataset.v, key), { tw: mode, keep: true }); if (kind === 'tw') d.dataset.key = b.dataset.v; markValues();
+  const r = $('#stage').getBoundingClientRect(); if (r.top > innerHeight - 120 || r.bottom < 160) $('#right').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 // the block under the code: everything else that appears in it
 function restWhy(c) {
   const w = c.lesson.world.id, own = ownTags(c), out = [];
@@ -505,7 +603,7 @@ function restWhy(c) {
   if (w === 'html') tags.forEach(t => { const k = tagCard(t); out.push(row(`<${t}>`, WT[t].what, WW(WT[t].why, WT[t].when), !k || !S.seen[k.id] || (!own.length && tags.length < 5))); });
   if (w === 'css' || w === 'design') {
     const css = (c.code.split('/* new */')[1] || c.code).split('</style>')[0], seen = new Set();
-    for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[{;\s])([a-z-]+)\s*:\s*[^;{}]+[;}]/g)) { const i = propInfo(m[1]); if (i && !seen.has(i)) { seen.add(i); out.push(row(m[1], i.what, WW('', i.when), w === 'css')); } }
+    for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[{;\s])([a-z-]+)\s*:\s*[^;{}]+[;}]/g)) { const i = propInfo(m[1]); if (i && !seen.has(i)) { seen.add(i); out.push(row(m[1], i.what, WW('', i.when) + (VALUES.css[m[1]] && !(w === 'css' && cssNames(c).includes(m[1])) ? valueList('css', m[1], VALUES.css[m[1]]) : ''), w === 'css')); } }
   }
   if (w === 'tw') {
     const src = c.own || [...c.code.matchAll(/class="([^"]*)"/g)].map(m => m[1]).join(' '), seen = new Set();
@@ -521,7 +619,7 @@ const { drill, mistake } = makeDrills({ classInfo, propInfo });
 const PJ = PROJECT.trim().split(/^# /m).filter(Boolean).map(b => { const [top, ex] = b.split('\n---\n'), [h, ...g] = top.trim().split('\n'), [title, part, task] = h.split(' | '); return { title, part, task, ex: ex.trim(), goals: g.map(x => { const i = x.indexOf(' => '); return { label: x.slice(0, i), test: x.slice(i + 4) }; }) }; });
 const slot = i => PJ[i].part === 'tw' ? 'tw' : 'page';
 const PARTS = [['html', 'Part 1: HTML'], ['css', 'Part 2: CSS'], ['tw', 'Part 3: Tailwind']];
-const CODE = LESSONS.filter(l => l.world.id !== 'design'); // the project needs the code levels, not the design ones
+const CODE = LESSONS.filter(l => l.world.id !== 'design' && !l.extra); // the project needs the first 58 levels; later additions never lock it again
 const openProject = () => CODE.every(l => stars(l) === 3);
 function project() {
   const P = S.proj ||= { at: 0, ok: {}, page: '', tw: '' };
@@ -699,9 +797,9 @@ function progress() {
 function route() {
   clearInterval(clock); clearInterval(typing); typing = 0; step = '';
   const h = location.hash.slice(1) || 'map', les = LESSONS.find(l => l.id === h); view = les ? 'lesson' : h;
-  const nav = les ? 'map' : h; $$('.top nav a').forEach(a => { const on = a.getAttribute('href') === '#' + nav; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const nav = les ? (les.world.id === 'design' ? 'design' : 'map') : h; $$('.top nav a').forEach(a => { const on = a.getAttribute('href') === '#' + nav; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   if (les) { const k = les.cards.findIndex(c => c.id === jump); jump = null; lesson(les, 'learn', k < 0 ? undefined : k); }
-  else ({ library, playground, arcade, progress, project })[h]?.() ?? (view === 'map' || !['library', 'playground', 'arcade', 'progress', 'project'].includes(h) ? map() : 0);
+  else ({ design, library, playground, arcade, progress, project })[h]?.() ?? (view === 'map' || !['design', 'library', 'playground', 'arcade', 'progress', 'project'].includes(h) ? map() : 0);
   scrollTo(0, 0); FX.enter();
 }
 addEventListener('hashchange', route);
@@ -709,5 +807,5 @@ $('.top').addEventListener('click', e => { const a = e.target.closest('a'); if (
 FX.setOff(S.calm); hud(); route();
 
 // used by the automatic test: run every build's answer through the real checker
-window.tagQuest = { drill, mistake, PJ, WT, WP, propInfo, codeTags, restWhy, classInfo, get S() { return S; }, LESSONS, CARDS, BUGS, setCode, grade, goodCards, LOOK, SKIP };
+window.tagQuest = { allValues, withValue, cssNames, twFamilies, drill, mistake, PJ, WT, WP, propInfo, codeTags, restWhy, classInfo, get S() { return S; }, LESSONS, CARDS, BUGS, setCode, grade, goodCards, LOOK, SKIP };
 }

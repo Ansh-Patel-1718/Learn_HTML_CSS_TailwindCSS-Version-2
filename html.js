@@ -933,6 +933,12 @@ An h1 in the body => has body h1
 @ role and aria-* | Extra help for screen readers when plain HTML is not enough. *aria-label* names things, *aria-hidden* hides them, *aria-expanded* says open or closed.
 <button aria-label="Close">✕</button>
 <div role="alert">Saved!</div>
+@+ aria-live and aria-describedby | *aria-live="polite"* makes a screen reader say text that changes later, such as "Saved". *aria-describedby* joins a field to a longer explanation, by its id.
+<label for="pw">Password</label>
+<input id="pw" type="password" aria-describedby="help">
+<p id="help">At least 8 letters.</p>
+<button onclick="msg.textContent = 'Saved'">Save</button>
+<p id="msg" aria-live="polite"></p>
 ? Which can be used many times on one page? | class | id | <main>
 ? What is data-price? | Your own custom data | A built-in price tag | A CSS property
 ! Name tags | Give the heading the id *top*, give both paragraphs the class *note*, and add a hidden paragraph.
@@ -948,6 +954,194 @@ An h1 in the body => has body h1
 Heading has id top => has h1#top
 Two notes => count p.note 2
 A hidden paragraph => has p[hidden]
+
+# HTML theory | The ideas behind HTML, and the pairs that people mix up. Good to read before an exam. | html-theory | extra
+@ What HTML is | *HyperText Markup Language*. HyperText is text with links. Markup means marking what each piece is. It is *not a programming language*: it cannot calculate or decide.
+| Language | Job | Like a house
+| HTML | What is on the page | The walls
+| CSS | How it looks | The paint
+| JavaScript | What it does | The electricity
+<h1>HTML: a heading</h1>
+<p style="color: teal">CSS: a colour</p>
+<button onclick="this.textContent = 'It works'">JavaScript: click</button>
+@ How a page reaches you | You type an address. The browser asks a *server* for the page, using *HTTP* or the safe *HTTPS*. The server sends HTML. The browser reads it from top to bottom, asks for the CSS, pictures and scripts, and draws the page. If you name no file, the server normally sends *index.html*.
+<a href="https://example.com/index.html">Ask a server for a page</a>
+@ Parts of an address | *https://shop.com:443/shoes/red.html?size=40#price*
+| Part | Name | Job
+| https | Protocol | How to talk
+| shop.com | Domain | Which server
+| :443 | Port | Which door. Mostly left out
+| /shoes/red.html | Path | Which file
+| ?size=40 | Query | Extra answers
+| #price | Fragment | Jump to this id
+<a href="https://example.com/shoes/red.html?size=40#price">A long address</a>
+@ Absolute and relative addresses | *Absolute* has the full address and works from anywhere: use it for other sites. *Relative* starts from the file you are in: use it for your own site.
+| Address | Means
+| *about.html* | Same folder
+| *img/cat.jpg* | Inside the folder img
+| *../index.html* | One folder up
+| */index.html* | From the top of the site
+| *https://example.com* | Another site
+<a href="about.html">Relative</a>
+<a href="https://example.com">Absolute</a>
+@ Versions of HTML | Tim Berners-Lee made HTML in 1991. Today there are no more version numbers: it is a *Living Standard*, kept by a group called WHATWG.
+| Version | Year
+| HTML 2.0 | 1995
+| HTML 3.2 | 1997
+| HTML 4.01 | 1999
+| XHTML 1.0 | 2000
+| HTML5 | 2014
+| Living Standard | today
+<!DOCTYPE html>
+<p>This first line means: modern HTML</p>
+@ What HTML5 brought | Before it, sites needed plugins such as Flash.
+| Kind | New
+| Meaning | header, nav, main, section, article, aside, footer, figure, time, mark
+| Media | audio, video, canvas, and SVG inside the page
+| Forms | email, date, range, color, number, placeholder, required, pattern
+| For JavaScript | localStorage, geolocation, drag and drop, web workers
+| Easier | *<!DOCTYPE html>* and *<meta charset="utf-8">*
+<article><h2>New tag</h2><input type="date"> <input type="range"></article>
+@ Why the DOCTYPE matters | It is not a tag. It tells the browser to use *standards mode*. Without it the browser uses *quirks mode* and copies mistakes of old browsers, so sizes can be wrong.
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Shop</title></head>
+<body><p>Standards mode</p></body>
+</html>
+@ Tag, element, attribute | In *<a href="x.html">Shop</a>*: *<a>* is the opening *tag*. The whole thing with its content is the *element*. *href* is an *attribute* and *x.html* is its *value*. A *void* or *empty* element, such as *<br>*, has no content and no closing tag.
+<a href="x.html">Shop</a>
+@ Block and inline elements | A *block* starts on a new line and takes the full width. An *inline* element stays in the line and is as wide as its content.
+| Block | Inline
+| div, p, h1 to h6 | span, a, b, strong, i, em
+| ul, ol, li, table, form | img, input, button, label
+| header, main, section, footer | code, mark, small, sub, sup
+<div style="background: gold">div: full width</div>
+<span style="background: skyblue">span</span> <span style="background: skyblue">span</span>
+@ What may go inside what | Inline elements should not hold blocks. A *<p>* cannot hold a *<div>*: the browser closes the p early, as you see here. Close tags in the opposite order you opened them. Only *<li>* goes directly into a list.
+<style>p { border: 2px solid tomato; padding: 8px; }</style>
+<p>The p starts <div>the div pushed it closed</div> and this is outside</p>
+@ Tags with and without meaning | A *semantic* tag says what its content is: header, nav, article, table, form. *div* and *span* say nothing. Meaning helps screen readers, search engines and other people who read your code.
+| Instead of | Write
+| *<div class="top">* | *<header>*
+| *<div class="menu">* | *<nav>*
+| *<div class="post">* | *<article>*
+| *<div onclick>* | *<button>*
+<header><nav><a href="#x">Home</a></nav></header>
+<main><article><h2>News</h2></article></main>
+@ Tags that look the same | The look can be equal while the meaning is not.
+| Pair | Difference
+| b and strong | b only looks bold. strong is important
+| i and em | i is another voice. em is stressed when you read it
+| s and del | s is no longer true. del was removed from the text
+| section and article | article makes sense alone. section is a part of something
+| div and span | div is a block. span is inline
+| link and a | link loads a file in the head. a is what people click
+<p><b>b</b> <strong>strong</strong> <i>i</i> <em>em</em> <s>s</s> <del>del</del></p>
+@ id, class and name | Three names with three jobs.
+| Attribute | How often | Used by
+| id | Once per page | Jump links, labels, JavaScript, CSS with *#*
+| class | Many times | CSS with a dot, JavaScript
+| name | On form fields | The server, as the key of the answer
+<label for="mail">Email</label>
+<input id="mail" class="field" name="email">
+@ GET or POST? | The two ways to send a form.
+| Question | GET | POST
+| Where the data goes | In the address, everybody can see it | In the body of the request
+| Good for | Searching, filters | Passwords, long text, files
+| Can be saved as a bookmark | Yes | No
+| Length | Limited | Much larger
+| Changes something on the server | No | Yes
+<form method="get" action="/search">
+  <input name="q" value="shoes"> <button>Send</button>
+</form>
+@ readonly or disabled? | Both stop people from typing. *readonly* can be selected, reached with Tab and *is sent*. *disabled* cannot be used at all and is *not sent*. Press Send and look.
+<form>
+  <input name="a" value="readonly" readonly>
+  <input name="b" value="disabled" disabled>
+  <button>Send</button>
+</form>
+@ The DOM | *Document Object Model*. The browser turns your HTML into a tree: html is the root, head and body are its *children*, and elements side by side are *siblings*. CSS selectors and JavaScript work on this tree.
+<ul>
+  <li>First child</li>
+  <li>Its sibling</li>
+</ul>
+@ Picture formats | Choose by what is in the picture.
+| Format | Good for | See-through | Moves
+| JPG | Photos | No | No
+| PNG | Screenshots, sharp edges | Yes | No
+| GIF | Very simple moving pictures | Yes or no only | Yes
+| SVG | Logos and icons, sharp at any size | Yes | Yes
+| WebP, AVIF | Nearly everything, small files | Yes | Yes
+<img src="cat.jpg" alt="An orange cat" width="150">
+@ Sound and video formats | Give more than one *<source>*: the browser takes the first one it can play.
+| Kind | Formats
+| Video | MP4 (works everywhere), WebM (smaller), Ogg (old)
+| Sound | MP3 (works everywhere), WAV (large), Ogg
+<video controls width="260">
+  <source src="movie.mp4" type="video/mp4">
+  Your browser cannot play this.
+</video>
+@ Where to put scripts | A normal *<script>* in the head stops the page until it has run. Put it at the end of the body, or use *defer* in the head. *async* runs as soon as it arrives, in any order.
+| Written | Loads | Runs
+| *<script>* | Page waits | At once
+| *async* | Beside the page | When it arrives
+| *defer* | Beside the page | After the page is read, in order
+<p id="x">Before</p>
+<script>
+  x.textContent = 'The script stands after the p, so it can find it';
+</script>
+@ Pages for everybody | *Accessibility* means people who cannot see, hear or use a mouse can still use the page.
+| Do this | Why
+| *alt* on pictures | Is read aloud
+| *<label>* for every field | Says what to type
+| Headings in order | People jump from heading to heading
+| *lang* on html | The right voice
+| Real buttons and links | They work with the keyboard
+| Strong contrast | Easier to read
+<label for="n">Your name</label> <input id="n">
+<img src="cat.jpg" alt="An orange cat" width="100">
+@ Found by search engines | This is called *SEO*. Help machines understand the page: a good *<title>*, a *description*, one clear *<h1>*, semantic tags, alt text, links with real words (not "click here"), and a page that is fast and fits phones.
+<title>Red running shoes | Shop</title>
+<meta name="description" content="Light red shoes for runners.">
+<h1>Red running shoes</h1>
+<a href="#x">See all sizes</a>
+@ Clean HTML | HTML forgives mistakes: the browser repairs them quietly, but not always as you want. Write tags in small letters, put values in quotes, close what you open, indent children, and check the page with the *W3C validator*. *XHTML* was a strict version where every mistake was an error.
+<ul>
+  <li>Small letters</li>
+  <li class="ok">Quotes around values</li>
+</ul>
+? What does HTML stand for? | HyperText Markup Language | HighText Machine Language | Home Tool Markup Language
+? Is HTML a programming language? | No, a markup language | Yes | Only with CSS
+? Which is a block element? | section | span | a
+? Which method is right for a password? | POST | GET | Both are equal
+? Which one is sent with the form? | A readonly field | A disabled field | Neither
+? What does the DOCTYPE do? | Turns on standards mode | Loads the CSS | Sets the language
+? Which is a void element? | br | p | div
+? Which tag says "this is important"? | strong | b | span
+? In shop.com/shoes?size=40, what is size=40? | The query | The path | The domain
+? Best format for a logo that must be sharp at any size? | SVG | JPG | GIF
+? When does a script with defer run? | After the page has been read | At once | Never
+! Give it meaning | This page is made of divs. Use *header*, *nav*, *main* and *footer* instead, and give the picture a real *alt* text.
+<div class="top">
+  <h1>Cat club</h1>
+  <div class="menu"><a href="#join">Join</a></div>
+</div>
+<div class="content"><img src="cat.jpg"></div>
+<div class="bottom">Made by us</div>
+---
+<header>
+  <h1>Cat club</h1>
+  <nav><a href="#join">Join</a></nav>
+</header>
+<main><img src="cat.jpg" alt="An orange cat"></main>
+<footer>Made by us</footer>
+---
+The heading is in a header => has header h1
+The link is in a nav => has nav a
+The picture is in main => has main img
+There is a footer => has footer
+The picture has alt text => has img[alt]:not([alt=""])
+No divs are left => code ^(?![\s\S]*<div)
 
 # Less common attributes | Everything else you can write inside a tag. Most work quietly: they change speed, safety or how forms send.
 @ formaction, formmethod, formenctype, formtarget, formnovalidate | On a submit button. They override the form's own action, method, enctype, target and checks, for that button only.

@@ -237,4 +237,75 @@ resize | Lets people drag the corner. | Text boxes.
 direction | The direction of the text. | Use the HTML dir attribute instead.
 writing-mode | Turns the text vertical. | Labels on the side, East Asian text.
 vertical-align | Moves inline things up or down in the line. | Icons in text, table cells. Not for centring boxes: use flex.
+all | Resets every property of an element at once. | To clean a widget from the styles around it.
+text-underline-offset | Moves the underline away from the letters. | Links that are easier to read.
+-webkit-text-stroke | Draws a line around letters. | Large titles only. Small text gets hard to read.
+-webkit-box-orient | An old helper that line-clamp needs. | Only together with -webkit-line-clamp.
+-webkit-line-clamp | Cuts text after a number of lines and shows dots. | Card texts that must all be equally long.
+hyphens | Splits long words with a hyphen at the end of a line. | Narrow columns. The page needs a lang.
+column-gap | Space between columns only. | When rows and columns need different space.
+column-rule | A line between text columns. | Newspaper texts.
+column-count | How many text columns. | Long texts on wide screens.
+column-width | The smallest width of a text column. | When the browser should choose how many columns fit.
+column-fill | Fills columns equally, or one after the other. | Columns with a fixed height.
+column-span | Lets one element go over all columns. | A heading in the middle of a column text.
+initial-letter | A big first letter over several lines. | The start of a story or article.
+corner-shape | Changes what a corner looks like. | Decoration. Set border-radius too.
+box-decoration-break | How a box looks when its line breaks. | Highlighted text over several lines.
+clear | Goes below floated things. | After a floated picture, when the next part must start below it.
+object-position | Chooses which part of a cropped picture shows. | Faces that object-fit: cover cuts off.
+anchor-name | Gives an element a name others can hold on to. | Tooltips and menus next to a button.
+align-content | Places all lines or rows together. | Wrapped flex boxes or grids with space left over.
+grid-area | Puts an item in a named part of the grid. | Page layouts with header, side and main.
+grid-auto-rows | The height of rows you did not name. | Galleries where you do not know how many pictures come.
+grid-auto-columns | The width of columns you did not name. | Grids that grow sideways.
+justify-self | Places one grid item sideways in its cell. | One item that should be different.
+place-self | align-self and justify-self in one line. | Putting one grid item in a corner or the middle.
+table-layout | How a table works out its columns. | fixed for equal columns and fast, long tables.
+caret-color | The colour of the blinking typing line. | Fields that match your brand.
+field-sizing | Lets a field grow with its text. | Comment boxes.
+scrollbar-width | Makes the scrollbar thin or hides it. | Small scrolling areas. Do not hide it if people need it.
+scrollbar-color | The colours of the scrollbar. | Dark designs.
+scrollbar-gutter | Keeps space free for the scrollbar. | To stop the page jumping when it appears.
+overscroll-behavior | What happens when you scroll past the end. | Pop-ups and chats, so the page behind stays still.
+backface-visibility | Shows or hides the back of a turned element. | Flip cards.
+interpolate-size | Lets sizes move smoothly to auto. | Opening and closing boxes.
+offset-path | The line an element moves along. | Animations that follow a curve.
+offset-distance | How far along the line it is. | Animate it from 0% to 100%.
+offset-rotate | Whether it turns with the line. | Planes and cars that look where they go.
+view-transition-name | Joins the same thing on two screens. | A picture that grows from a list into its own page.
+will-change | Warns the browser that something will move. | Only when an animation is not smooth.
+shape-outside | Text flows around a shape. | Round floated pictures in magazines.
+shape-margin | Space between the shape and the text. | Together with shape-outside.
+contain-intrinsic-size | A guessed size for parts not drawn yet. | With content-visibility, so the scrollbar does not jump.
+-webkit-user-select | The same as user-select, for Safari. | Write it before user-select.
+scroll-marker-group | Adds dots to a scrolling row. | Picture sliders without JavaScript.
+-webkit-background-clip | The older name of background-clip. | Text filled with a gradient, in older browsers.
+-webkit-text-fill-color | The inside colour of letters. | transparent, for text filled with a gradient.
+orphans | The fewest lines left at the bottom of a page. | Printed pages.
+widows | The fewest lines at the top of the next page. | Printed pages.
+break-inside | Allows or stops cutting a box in two. | avoid for cards in columns and for pictures in print.
+break-before | A new page or column before this. | Chapters in print.
+break-after | A new page or column after this. | A cover page in print.
+text-autospace | A little space between Chinese or Japanese and Latin letters. | Pages that mix both.
+line-break | How strict line breaks are. | Chinese, Japanese and Korean text.
+text-underline-position | Puts the underline lower. | Text with many letters like g and y.
+hyphenate-character | The sign shown where a word is split. | Languages that use another sign.
+text-combine-upright | Puts a few letters side by side in vertical text. | Dates in vertical Japanese.
+ruby-position | Puts the small reading help above or below. | Japanese and Chinese lessons.
+ruby-align | Spreads the small reading help. | When it is shorter than the word below.
+-webkit-font-smoothing | Makes letters look thinner on a Mac. | Light text on dark. It is not a standard.
+text-size-adjust | Stops phones from making text bigger. | 100% in a reset.
+paint-order | What is drawn first: the inside or the outline. | stroke first, so outlined letters stay readable.
+text-anchor | Where SVG text starts from its point. | middle, to centre words in a drawing.
+dominant-baseline | Moves SVG text up or down on its line. | middle, to centre words in a drawing.
+object-view-box | Shows only a part of a picture. | Zooming in without editing the file.
+scroll-timeline | Gives a scrolling box a name for animations. | Progress bars that follow another box.
+view-timeline | Gives an element's way through the screen a name. | Animations that start when something else appears.
+scroll-snap-stop | Stops at every item, even after a fast swipe. | Slides that people should not skip.
+counter-set | Sets a counter to a number. | Lists that go on from another number.
+container | Makes a box that its children can measure. | Cards that change when their box is narrow.
+forced-color-adjust | Keeps your colours in strong contrast mode. | Colour pickers and charts.
+position-anchor | Says which named element to hold on to. | With anchor-name.
+position-area | Which side of that element to stand on. | Tooltips above or below a button.
 ` };
