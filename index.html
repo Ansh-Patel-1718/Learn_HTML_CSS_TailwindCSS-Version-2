@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tag Quest</title>
+<meta name="claude:search" content="An interactive learning game that teaches HTML, CSS and Tailwind CSS from zero. Players travel an illustrated map of three worlds, click tags and properties to see them run in a live preview, then write each one themselves with live checking, take quizzes, build challenges and play arcade rounds for XP and badges. It ends with a multi-step final project. Also works as a searchable tag, property and class reference and a code playground, similar to a coding course.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#map"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#divvy"/></svg>Tag Quest</a>
+  <nav aria-label="Main"><a href="#map">Map</a><a href="#library">Library</a><a href="#playground">Playground</a><a href="#arcade">Arcade</a><a href="#project">Project</a><a href="#progress">Progress</a></nav>
+  <div class="hud"><span id="level"></span><span class="bar" role="img" id="xpbar"><i></i></span><button id="sound" type="button"></button></div>
+</header>
+
+<div id="page"></div>
+
+<main id="work" hidden>
+  <div id="head"></div>
+  <div class="cols">
+    <aside id="side" aria-label="Contents"></aside>
+    <section class="left">
+      <div id="ctx"></div>
+      <div class="ed" id="ed">
+        <div class="tools"><button type="button" id="buddy" aria-label="Poke the code bot"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#divvy"/></svg></button><b>Code</b><span></span>
+          <label id="twlab"><input type="checkbox" id="twon"> Tailwind</label>
+          <button type="button" id="typeit">Type it for me</button><button type="button" id="reset">Reset</button><button type="button" id="copy">Copy</button></div>
+        <div class="code"><pre aria-hidden="true" id="hl"></pre><textarea id="src" placeholder="Type < for tags, or ! and Enter for a ready page" aria-label="Code editor" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></div>
+      </div>
+      <div id="below"></div>
+    </section>
+    <section class="right" id="right">
+      <div class="tools"><b id="tab">Preview</b><span></span>
+        <select id="sizes" aria-label="Preview size"><option value="0">Fit</option><option value="375">Phone</option><option value="768">Tablet</option><option value="1280">Computer</option></select>
+        <button type="button" id="inspect" aria-pressed="false">Inspect</button><button type="button" id="replay">Replay</button></div>
+      <div class="stage" id="stage"><iframe id="frame" title="Live preview" sandbox="allow-scripts allow-forms"></iframe></div>
+      <div id="info" aria-live="polite"></div>
+    </section>
+  </div>
+  <div id="moves"></div>
+</main>
+<div id="toast" role="status"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="skin" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#f6faf9"/><stop offset="1" stop-color="#bdd3cd"/></linearGradient>
+  <symbol id="divvy" viewBox="0 0 100 100"><rect x="12" y="18" width="76" height="56" rx="27" fill="url(#skin)"/></symbol>
+</defs></svg>
+
+<script src="html.js"></script>
+<script src="css.js"></script>
+<script src="tw.js"></script>
+<script src="tailwind-engine.js"></script>
+<script src="reference.js"></script>
+<script src="why.js"></script>
+<script src="project.js"></script>
+<script src="drill.js"></script>
+<script src="fx.js"></script>
+<script src="suggest.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
