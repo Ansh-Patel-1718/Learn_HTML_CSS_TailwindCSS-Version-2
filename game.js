@@ -6,7 +6,7 @@ const plain = s => s.replace(/(^|[^\\])\*/g, '$1').replace(/\\\*/g, '*');
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a, n) => shuffle(a).slice(0, n);
-const COLORS = { html: '#4b7566', css: '#4b6b8a', tw: '#6f6489' };
+const COLORS = { html: '#4b7566', css: '#4b6b8a', tw: '#6f6489', design: '#85616b' };
 
 // ---------- read the lesson text ----------
 const LESSONS = [], CARDS = [];
@@ -22,7 +22,8 @@ for (const w of WORLDS) {
     const body = b.join('\n').replace(/^\n+|\s+$/g, '');
     if (k === '#') { L = { id: w.id + '-' + slug(h[0]), title: h[0], intro: h[1], world: w, cards: [], quiz: [], n: w.lessons.length + 1 }; w.lessons.push(L); LESSONS.push(L); tpl = {}; }
     if (k === '~') { const [css, html] = body.includes('\n---\n') ? body.split('\n---\n') : ['', body]; tpl = { sel: h[0], css, html }; }
-    if (k === '@') {
+    if (k === '@' && w.id === 'design') { const c = designCard(L, h, body); L.cards.push(c); CARDS.push(c); }
+    else if (k === '@') {
       const c = { id: L.id + '/' + slug(h[0]) + '-' + L.cards.length, name: h[0], desc: h.slice(1).join(' | '), code: expand(w.id, body, tpl), own: w.id === 'tw' && !body.startsWith('<') ? body : '', tpl, parts: w.id === 'css' ? partsOf(body, tpl) : null, lesson: L };
       L.cards.push(c); CARDS.push(c);
     }
@@ -32,6 +33,14 @@ for (const w of WORLDS) {
       L.build = { title: h[0], task: h[1], start: start.trim() ? start.trimEnd() : '', solution: solution.trim(), goals: goals.trim().split('\n').map(g => { const i = g.indexOf(' => '); return { label: g.slice(0, i), test: g.slice(i + 4) }; }) };
     }
   }
+}
+// a design card has a weak version, a better version and checks that measure the page
+function designCard(L, [name, desc, why], body) {
+  const parts = body.split('\n---\n'), goals = parts.pop(), [bad, good] = parts[0].split('\n===\n'), look = 'body { font: 16px/1.5 system-ui, sans-serif; color: #26323a; margin: 24px; }';
+  const whole = s => s.startsWith('<head') ? s : s.startsWith('<') ? `<style>${look}</style>\n\n${s}` : `<style>\n  ${look}\n  ${s.replace(/\n/g, '\n  ')}\n</style>\n\n${parts[1]}`;
+  const c = { id: `${L.id}/${slug(name)}-${L.cards.length}`, name, desc, why, code: whole(good), bad: whole(bad), own: '', tpl: {}, parts: null, lesson: L };
+  c.fix = { live: true, start: c.bad, model: c.code, note: 'This is the weak version. Fix it until every box is ticked. Your own values are welcome.', goals: goals.split('\n').map(g => { const [label, test, hint] = g.split(' => '); return { label, test, hint }; }) };
+  return c;
 }
 function partsOf(code, t) { // the pieces of a CSS card, for the writing task
   if (code.startsWith('<')) return null;
@@ -73,6 +82,7 @@ const BADGES = [
   ['Tag Canyon', 'Every star in HTML', () => worldPct(WORLDS[0]) === 100],
   ['Paint Bay', 'Every star in CSS', () => worldPct(WORLDS[1]) === 100],
   ['Windy Peaks', 'Every star in Tailwind', () => worldPct(WORLDS[2]) === 100],
+  ['Gallery Hill', 'Every star in Design', () => worldPct(WORLDS[3]) === 100],
   ['Three in a row', 'Play 3 days in a row', () => streak() >= 3],
   ['Full week', 'Play 7 days in a row', () => streak() >= 7],
   ['Website builder', 'Finish the final project', () => !!S.proj?.done],
@@ -165,6 +175,16 @@ const HELPER = `(() => {
     const exp = pe && prop === 'content' ? want : getComputedStyle(p).getPropertyValue(prop); p.remove();
     return got === exp;
   }
+  // measuring a design: sizes, colours and contrast as the browser draws them
+  const each = (s, f) => { const l = [...document.querySelectorAll(s)]; return l.length > 0 && l.every(f); };
+  const size = (e, p) => /^(top|left|width|height)$/.test(p) ? e.getBoundingClientRect()[p] : parseFloat(getComputedStyle(e).getPropertyValue(p));
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paint = l => { pen.fillStyle = '#fff'; pen.fillRect(0, 0, 1, 1); for (const c of l) { pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); } return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const behind = e => { const l = []; for (; e; e = e.parentElement) l.unshift(getComputedStyle(e).backgroundColor); return l; };
+  const tint = (e, p) => p === 'color' ? paint([getComputedStyle(e).color]) : paint(behind(e));
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const ratio = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const hue = ([r, g, b]) => { const m = Math.max(r, g, b), d = m - Math.min(r, g, b); return !d ? 0 : ((m === r ? (g - b) / d : m === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360; };
   function test(t) {
     const i = t.indexOf(' '), k = t.slice(0, i), a = t.slice(i + 1);
     try {
@@ -174,6 +194,22 @@ const HELPER = `(() => {
       if (k === 'text') { const j = a.indexOf(' '); return [...document.querySelectorAll(a.slice(0, j))].some(e => new RegExp(a.slice(j + 1), 'i').test(e.textContent)); }
       if (k === 'css') return css(a) === true;
       if (k === 'cssnot') return css(a) === false;
+      const p = a.split('|'), all = s => [...document.querySelectorAll(s)];
+      if (k === 'atleast') return each(p[0], e => size(e, p[1]) >= +p[2] - .5);
+      if (k === 'atmost') return each(p[0], e => size(e, p[1]) <= +p[2]);
+      if (k === 'times') return size(all(p[0])[0], p[2]) >= size(all(p[1])[0], p[2]) * p[3] - .01;
+      if (k === 'lines') return each(p[0], e => { const r = size(e, 'line-height') / size(e, 'font-size'); return r >= p[1] - .01 && r <= +p[2] + .01; });
+      if (k === 'step') return each(p[0], e => { const v = size(e, p[1]); return v > 0 && v % p[2] === 0; });
+      if (k === 'few') { const n = new Set(all(p[0]).map(e => /^(top|left|width|height)$/.test(p[1]) ? Math.round(size(e, p[1])) : getComputedStyle(e).getPropertyValue(p[1]))).size; return n >= (+p[3] || 1) && n <= +p[2]; }
+      if (k === 'near') { const [x, y, z] = p.slice(0, 3).map(s => document.querySelector(s).getBoundingClientRect()); return Math.max(y.top - x.bottom, 1) * p[3] <= z.top - y.bottom; }
+      if (k === 'contrast') return each(p[0], e => ratio(paint([...behind(e), getComputedStyle(e).color]), paint(behind(e))) >= +p[1]);
+      if (k === 'apart') return each(p[0], e => ratio(paint(behind(e)), paint(behind(document.querySelector(p[1])))) >= +p[2]);
+      if (k === 'calm') return each(p[0], e => { const c = tint(e, p[1]); return Math.max(...c) - Math.min(...c) <= +p[2]; });
+      if (k === 'hue') { const h = all(p[0]).map(e => hue(tint(e, p[1]))); return h.length > 1 && h.every(x => Math.abs((x - h[0] + 540) % 360 - 180) <= +p[2]); }
+      if (k === 'tone') return each(p[0], e => { const c = tint(e, 'color'), h = hue(c); return Math.max(...c) - Math.min(...c) > 30 && (p[1] === 'red' ? h <= 25 || h >= 335 : h >= 80 && h <= 170); });
+      if (k === 'most') { const j = a.lastIndexOf(' '); return all(a.slice(0, j)).length <= +a.slice(j + 1); }
+      if (k === 'labels') return each(a, e => e.labels && e.labels.length > 0 && e.labels[0].textContent.trim());
+      if (k === 'no-text') { const j = a.indexOf(' '); return each(a.slice(0, j), e => !new RegExp(a.slice(j + 1), 'i').test(e.textContent)); }
     } catch (e) { return false; }
   }
   addEventListener('message', e => {
@@ -281,13 +317,14 @@ const page = html => { $('#work').hidden = true; onChange = null; $('#page').inn
 const SCENES = {
   html: `<rect width="1200" height="800" fill="#dbe6e0"/><path d="M0 170h130l20 -60h150l24 90h170l30-110h120l26 120h190l22-80h140l20 70h180v600H0z" fill="#c8d8cf"/><path d="M0 330h90l26-70h200l30 90h250l24-60h170l30 80h180l26-90h200v500H0z" fill="#b0c7bb"/><path d="M0 330h90l26-70h40l-20 70v480H0zM596 350l24-60h40l-16 520h-60z" fill="#9db8ab" opacity=".6"/><path d="M0 520c200-60 400 40 620-10s400-40 580 10v290H0z" fill="#94b1a3"/><path d="M0 660c260-50 500 50 760 0s320-30 440 0v150H0z" fill="#7b9d8e"/><g fill="#5f8575"><path d="M92 640v-90q0-14 14-14t14 14v90zM74 600v-26q0-9 8-9t8 9v14h10v12zM138 590v-26q0-9-8-9t-8 9v14h-10v12z"/><path d="M1096 700v-80q0-13 13-13t13 13v80z"/></g>`,
   css: `<rect width="1200" height="800" fill="#dbe5ec"/><g fill="#fff" opacity=".9"><path d="M140 110c0-30 46-40 60-14 30-10 50 14 40 34H120c-10-8 4-22 20-20zM900 80c0-30 46-40 60-14 30-10 50 14 40 34H880c-10-8 4-22 20-20z"/></g><path d="M0 260c140-110 260-90 400 0s300-120 480-20 220-40 320 0v560H0z" fill="#cdd5e1"/><path d="M0 310c180-90 320 20 520-10s260-90 420-20 180 10 260-10v530H0z" fill="#bccad9"/><path d="M0 370h1200v440H0z" fill="#a6bccf"/><path d="M0 470c100-24 200 24 300 0s200-24 300 0 200 24 300 0 200-24 300 0v340H0z" fill="#91abc2"/><path d="M0 600c100-24 200 24 300 0s200-24 300 0 200 24 300 0 200-24 300 0v210H0z" fill="#7e9ab3"/><path d="M0 740c300-50 700 40 1200-20v90H0z" fill="#d5dbd8"/><g><path d="M980 420l0-120 74 112z" fill="#fff"/><path d="M972 420l0-96-50 90z" fill="#d5dbd8"/><path d="M910 428h160l-24 34H940z" fill="#566b7b"/></g>`,
+  design: `<rect width="1200" height="800" fill="#ece2e3"/><circle cx="905" cy="150" r="66" fill="#f7efec"/><path d="M0 300c150-90 300-80 460-10s320 40 460-40 200-20 280 10v540H0z" fill="#dfd0d3"/><path d="M0 430c220-110 420-60 640 0s380 10 560-60v430H0z" fill="#cfbabf"/><g><path d="M770 330l170-78 170 78z" fill="#a98a92"/><path d="M786 330h308v24H786zM780 520h320v22H780z" fill="#f3e9e8"/><path d="M800 354h280v166H800z" fill="#c2a7ad"/><g fill="#f3e9e8"><path d="M812 354h22v166h-22zM872 354h22v166h-22zM986 354h22v166h-22zM1046 354h22v166h-22z"/></g><path d="M914 520v-84q26-34 52 0v84z" fill="#7d5f68"/></g><path d="M0 590c260-90 480 20 720-30s360-40 480 0v240H0z" fill="#b99ea5"/><path d="M0 710c300-60 700 40 1200-20v120H0z" fill="#9c7f88"/><g fill="none" stroke="#7d5f68" stroke-width="8" stroke-linecap="round"><path d="M96 700l34-130 34 130M130 570v110"/><path d="M1050 716l28-104 28 104M1078 612v90"/></g><path d="M84 580h92v66H84z" fill="#f7efec"/><path d="M92 588h76v50H92z" fill="#a9bcc4"/><path d="M92 638l26-28 18 16 14-12 18 24z" fill="#7f9a8e"/><path d="M1040 622h76v52h-76z" fill="#f7efec"/><path d="M1047 629h62v38h-62z" fill="#d9b9a6"/><circle cx="1078" cy="648" r="11" fill="#a3646c"/>`,
   tw: `<rect width="1200" height="800" fill="#e3e1eb"/><path d="M0 330L170 90l120 160 130-190 200 290 150-210 160 200 130-150 140 160v450H0z" fill="#d0ccdd"/><path d="M170 90l50 68-34-8-22 22-34-26zM420 60l56 82-40-14-24 26-42-24zM770 140l48 62-40-8-34 14z" fill="#fff"/><path d="M0 460l210-190 190 170 220-220 230 230 160-140 190 170v330H0z" fill="#b7b1ca"/><path d="M620 220l230 230 60 360H620z" fill="#a59eba" opacity=".6"/><path d="M0 600c240-90 440 20 680-30s380-50 520 0v240H0z" fill="#958daf"/><path d="M0 720c300-50 700 30 1200-20v110H0z" fill="#7b739a"/><g fill="#fff"><path d="M1070 560l10-170h10l10 170z"/><path d="M1085 392l-8-92h16zM1085 392l84 38-8 14zM1085 392l-76 52-8-14z"/></g><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"><path d="M60 210h150q30 0 30-24t-26-22M90 240h220"/><path d="M640 90h140q28 0 28-22t-24-20"/></g>`,
 };
 function map() {
   const nx = nextLesson(), started = S.xp > 0;
-  page(`<section class="hero"><div class="sun"></div><div class="in"><div class="txt"><h1>Learn HTML, CSS and Tailwind by playing</h1><p>Click a tag, watch it work, change it, then build something with it. ${LESSONS.length} levels and ${CARDS.length} live cards, starting from zero.</p><div class="row"><a class="btn go" href="#${nx ? nx.id : 'project'}">${started ? (nx ? `Continue: ${esc(nx.title)}` : 'Build your final project') : 'Start level 1'}</a><a class="btn" href="#library">Look up a tag</a></div></div><svg class="pal" viewBox="0 0 100 100" role="img" aria-label="Divvy, the little code robot"><use href="#divvy"/></svg></div></section>` +
+  page(`<section class="hero"><div class="sun"></div><div class="in"><div class="txt"><h1>Learn HTML, CSS, Tailwind and design by playing</h1><p>Click a tag, watch it work, change it, then build something with it. ${LESSONS.length} levels and ${CARDS.length} live cards, starting from zero.</p><div class="row"><a class="btn go" href="#${nx ? nx.id : 'project'}">${started ? (nx ? `Continue: ${esc(nx.title)}` : 'Build your final project') : 'Start level 1'}</a><a class="btn" href="#library">Look up a tag</a></div></div><svg class="pal" viewBox="0 0 100 100" role="img" aria-label="Divvy, the little code robot"><use href="#divvy"/></svg></div></section>` +
     WORLDS.map(w => `<section class="world" id="w-${w.id}" style="--w:${COLORS[w.id]}"><svg viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">${SCENES[w.id]}</svg><div class="in"><div class="sign"><h2>${w.place}: ${w.name}</h2><p>${esc(w.about)}</p><span class="bar"><i style="width:${worldPct(w)}%"></i></span><small>${w.lessons.reduce((a, L) => a + stars(L), 0)} of ${w.lessons.length * 3} stars</small></div><div class="trail"></div></div></section>`).join('') +
-    `<section class="world" style="--w:#56697b"><svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true"><rect width="1200" height="420" fill="#d8dfe5"/><circle cx="880" cy="250" r="120" fill="#e9eeec"/><path d="M0 300c200-70 420 20 640-20s380-30 560 10v130H0z" fill="#b1bdc9"/><path d="M700 330V170h40v-40h30v40h40v-80l50-50 50 50v80h40v-40h30v40h40v160z" fill="#76879a"/><path d="M860 40V6l44 14-44 14" fill="#e9eeec"/><path d="M835 330v-60q25-34 50 0v60zM752 200h18v30h-18zM950 200h18v30h-18zM850 120h20v34h-20z" fill="#e9eeec"/><path d="M0 350c300-50 700 40 1200-20v90H0z" fill="#5f7184"/></svg><div class="in" style="padding-bottom:150px"><div class="sign"><h2>Final project: your own website</h2><p>${openProject() ? (S.proj?.done ? 'Finished! You can still open and change it.' : `It is open. Use everything you learned in ${PJ.length} steps.`) : `Finish all ${LESSONS.length} levels to open the castle. Then build a complete website by yourself.`}</p><a class="btn" href="#project">${openProject() ? 'Open the project' : 'See what you will build'}</a></div></div></section>`);
+    `<section class="world" style="--w:#56697b"><svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true"><rect width="1200" height="420" fill="#d8dfe5"/><circle cx="880" cy="250" r="120" fill="#e9eeec"/><path d="M0 300c200-70 420 20 640-20s380-30 560 10v130H0z" fill="#b1bdc9"/><path d="M700 330V170h40v-40h30v40h40v-80l50-50 50 50v80h40v-40h30v40h40v160z" fill="#76879a"/><path d="M860 40V6l44 14-44 14" fill="#e9eeec"/><path d="M835 330v-60q25-34 50 0v60zM752 200h18v30h-18zM950 200h18v30h-18zM850 120h20v34h-20z" fill="#e9eeec"/><path d="M0 350c300-50 700 40 1200-20v90H0z" fill="#5f7184"/></svg><div class="in" style="padding-bottom:150px"><div class="sign"><h2>Final project: your own website</h2><p>${openProject() ? (S.proj?.done ? 'Finished! You can still open and change it.' : `It is open. Use everything you learned in ${PJ.length} steps.`) : `Finish the ${CODE.length} HTML, CSS and Tailwind levels to open the castle. Then build a complete website by yourself.`}</p><a class="btn" href="#project">${openProject() ? 'Open the project' : 'See what you will build'}</a></div></div></section>`);
   trails();
 }
 function trails() {
@@ -332,37 +369,46 @@ function card(write = false) {
   lessonHead();
   const marks = () => $$('#side .chips button').forEach((b, i) => { const x = L.cards[i].id; b.className = S.wrote[x] ? 'seen wrote' : S.seen[x] ? 'seen' : ''; b.setAttribute('aria-pressed', i === ci); }); marks();
   const on = $$('#side .chips button')[ci], box = on.parentElement; box.scrollTo({ top: on.offsetTop - box.offsetTop - box.clientHeight / 2 + 20, left: on.offsetLeft - box.offsetLeft - 40 });
-  const tabs = `<div class="cardtop"><span>${ci + 1} of ${L.cards.length}</span>${D ? `<div class="seg two" role="group" aria-label="Look or write"><button type="button" id="see" aria-pressed="${!writing}">See it</button><button type="button" id="write" aria-pressed="${writing}">Write it${S.wrote[c.id] ? ' ✓' : ''}</button></div>` : ''}</div>`;
+  const tabs = `<div class="cardtop"><span>${ci + 1} of ${L.cards.length}</span>${D ? `<div class="seg two" role="group" aria-label="Look or write"><button type="button" id="see" aria-pressed="${!writing}">See it</button><button type="button" id="write" aria-pressed="${writing}">${c.fix ? 'Fix it' : 'Write it'}${S.wrote[c.id] ? ' ✓' : ''}</button></div>` : ''}</div>`;
   const wireTabs = () => { if (D) { $('#see').onclick = () => card(); $('#write').onclick = () => card(true); } };
   $('#typeit').hidden = writing;
   if (!writing) {
     const main = mainWhy(c), long = (main.match(/class="www"/g) || []).length > 2;
     $('.say').innerHTML = `${tabs}<div class="two-up"><div><h2>${esc(c.name)}</h2><p>${fmt(c.desc)}</p></div>${long || !main ? '' : `<div class="aside">${main}</div>`}</div>`; $('#below').innerHTML = (long ? `<div class="wide">${main}</div>` : '') + restWhy(c); wireTabs();
     const first = D && !S.wrote[c.id];
-    $('#moves').innerHTML = `<button type="button" id="prev" ${ci ? '' : 'disabled'}>Back</button><span></span>${first ? `<button type="button" id="next">Skip</button><button type="button" class="go" id="mine">Now write it yourself</button>` : `<button type="button" class="go" id="next">${nextName}</button>`}`;
+    $('#moves').innerHTML = `<button type="button" id="prev" ${ci ? '' : 'disabled'}>Back</button><span></span>${first ? `<button type="button" id="next">Skip</button><button type="button" class="go" id="mine">Now ${c.fix ? 'fix' : 'write'} it yourself</button>` : `<button type="button" class="go" id="next">${nextName}</button>`}`;
     $('#prev').onclick = () => { ci--; card(); }; $('#next').onclick = leave; if (first) $('#mine').onclick = () => { card(true); scrollTo(0, 0); };
+    if (c.bad) {
+      $('.say').insertAdjacentHTML('beforeend', '<div class="seg two" role="group" aria-label="Compare"><button type="button" data-v="bad">Before</button><button type="button" data-v="code">After</button></div>');
+      const show = v => { $$('.say [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); setCode(c[v]); };
+      $$('.say [data-v]').forEach(b => b.onclick = () => show(b.dataset.v)); return show('bad');
+    }
     return setCode(c.code, { tw: w === 'tw' });
   }
   // write it yourself
   $('.say').innerHTML = `${tabs}<h2>Your turn: ${esc(c.name)}</h2><p>${fmt(D.note)}</p><ul class="goals turn">${D.goals.map(g => `<li><span>${fmt(g.label)}</span></li>`).join('')}</ul>`; wireTabs();
   $('#moves').innerHTML = `<button type="button" id="help">Hint</button><button type="button" id="peek" aria-expanded="false">Show the example</button><span id="oops" aria-live="polite"></span><button type="button" id="next">Skip</button>`;
-  let won = false, slow;
+  let won = false, slow, wait, last = [];
   $('#next').onclick = () => { if (!won) FX.skip(); leave(); };
   $('#below').innerHTML = `<pre class="css" id="model" hidden></pre>`; $('#model').innerHTML = colour(D.model);
   $('#peek').onclick = e => { const m = $('#model'); m.hidden = !m.hidden; e.target.setAttribute('aria-expanded', !m.hidden); e.target.textContent = m.hidden ? 'Show the example' : 'Hide the example'; if (!m.hidden) m.scrollIntoView({ block: 'center' }); };
-  $('#help').onclick = () => { const g = D.goals.find(g => !g.ok(code())); toast(g ? 'Try this: ' + g.hint : 'You have everything!'); };
+  $('#help').onclick = () => { const g = D.goals.find((g, i) => D.live ? !last[i] : !g.ok(code())); toast(g ? 'Try this: ' + g.hint : 'You have everything!'); };
   onChange = () => {
     if (!writing || L.cards[ci] !== c || !$('.turn')) return;
-    const text = code(), r = D.goals.map(g => { try { return g.ok(text); } catch { return false; } }), all = r.every(Boolean);
+    const text = code(); if (!D.live) return judge(text, D.goals.map(g => { try { return g.ok(text); } catch { return false; } }));
+    clearTimeout(wait); wait = setTimeout(async () => { const r = await grade(D.goals); if (r && text === code() && writing && L.cards[ci] === c && $('.turn')) judge(text, last = r); }, 250);
+  };
+  const judge = (text, r) => {
+    const all = r.every(Boolean);
     $$('.turn li').forEach((li, k) => { if (r[k] && !li.className && text !== D.start) { beep('tick'); FX.spark(li); } li.className = r[k] ? 'ok' : ''; });
     clearTimeout(slow); const oops = $('#oops'), slip = text === D.start ? '' : mistake(text);
     if (!slip) oops.textContent = ''; else slow = setTimeout(() => { if (oops.isConnected) oops.textContent = slip; }, 900); // wait until they stop typing
     if (!all || won) return; won = true;
-    const fresh = !S.wrote[c.id]; S.wrote[c.id] = 1; gain(fresh ? 10 : 0, fresh ? 'You wrote it!' : ''); FX.win(text, D.start); beep('ok'); save(); marks(); $('#write').textContent = 'Write it ✓';
+    const fresh = !S.wrote[c.id]; S.wrote[c.id] = 1; gain(fresh ? 10 : 0, fresh ? 'You wrote it!' : ''); FX.win(text, D.start); beep('ok'); save(); marks(); $('#write').textContent = c.fix ? 'Fix it ✓' : 'Write it ✓';
     $('#next').textContent = nextName; $('#next').className = 'go';
   };
   setCode(D.start, { tw: L.world.id === 'tw' });
-  const m = D.start.indexOf('/* your turn */'), k = D.start.search(/class="[^"]*"/), pos = m >= 0 ? D.start.indexOf('\n', m) + 1 : k >= 0 && L.world.id === 'tw' ? D.start.indexOf('"', k + 7) : D.start.length;
+  const m = D.start.indexOf('/* your turn */'), k = D.start.search(/class="[^"]*"/), pos = D.live ? D.start.indexOf('\n', D.start.indexOf('margin: 24px')) + 1 : m >= 0 ? D.start.indexOf('\n', m) + 1 : k >= 0 && L.world.id === 'tw' ? D.start.indexOf('"', k + 7) : D.start.length;
   if (matchMedia('(pointer:fine)').matches) src.focus({ preventScroll: true });
   const caret = m >= 0 ? pos + (/^ */.exec(D.start.slice(pos))[0].length) : pos; src.setSelectionRange(caret, caret);
 }
@@ -448,6 +494,7 @@ function classInfo(raw) {
 }
 // the short block above the code: this card's own tags or property
 function mainWhy(c) {
+  if (c.why) return `<div class="www"><p><b>Why it works:</b> ${fmt(c.why)}</p></div>`;
   if (c.lesson.world.id === 'html') return ownTags(c).slice(0, 6).map((t, i, a) => `<div class="www">${a.length > 1 ? `<h3>&lt;${t}&gt;</h3><p>${esc(WT[t].what)}</p>` : ''}${WW(WT[t].why, WT[t].when)}</div>`).join('');
   return '';
 }
@@ -456,16 +503,16 @@ function restWhy(c) {
   const w = c.lesson.world.id, own = ownTags(c), out = [];
   const tags = codeTags(c.code).filter(t => !own.includes(t));
   if (w === 'html') tags.forEach(t => { const k = tagCard(t); out.push(row(`<${t}>`, WT[t].what, WW(WT[t].why, WT[t].when), !k || !S.seen[k.id] || (!own.length && tags.length < 5))); });
-  if (w === 'css') {
+  if (w === 'css' || w === 'design') {
     const css = (c.code.split('/* new */')[1] || c.code).split('</style>')[0], seen = new Set();
-    for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[{;\s])([a-z-]+)\s*:\s*[^;{}]+[;}]/g)) { const i = propInfo(m[1]); if (i && !seen.has(i)) { seen.add(i); out.push(row(m[1], i.what, WW('', i.when), true)); } }
+    for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[{;\s])([a-z-]+)\s*:\s*[^;{}]+[;}]/g)) { const i = propInfo(m[1]); if (i && !seen.has(i)) { seen.add(i); out.push(row(m[1], i.what, WW('', i.when), w === 'css')); } }
   }
   if (w === 'tw') {
     const src = c.own || [...c.code.matchAll(/class="([^"]*)"/g)].map(m => m[1]).join(' '), seen = new Set();
     for (const k of src.split(/\s+/)) { if (!k || seen.has(k) || seen.size > 13) continue; const i = classInfo(k); if (!i) continue; seen.add(k); const p = propInfo(i.prop); out.push(row(k, i.what || (p ? p.what : `Sets ${i.prop}.`), `<p><b>In CSS:</b> <code>${esc(i.css || i.prop)}</code></p>${p ? WW('', p.when) : ''}`, !!c.own)); }
   }
   if (!out.length) return '';
-  return `<section class="why"><h3>${w === 'html' ? 'Other tags in this code, and why they are there' : w === 'css' ? 'What each property does, and when to use it' : 'What each class does'}</h3>${out.join('')}</section>`;
+  return `<section class="why"><h3>${w === 'html' ? 'Other tags in this code, and why they are there' : w !== 'tw' ? 'What each property does, and when to use it' : 'What each class does'}</h3>${out.join('')}</section>`;
 }
 
 const { drill, mistake } = makeDrills({ classInfo, propInfo });
@@ -474,13 +521,14 @@ const { drill, mistake } = makeDrills({ classInfo, propInfo });
 const PJ = PROJECT.trim().split(/^# /m).filter(Boolean).map(b => { const [top, ex] = b.split('\n---\n'), [h, ...g] = top.trim().split('\n'), [title, part, task] = h.split(' | '); return { title, part, task, ex: ex.trim(), goals: g.map(x => { const i = x.indexOf(' => '); return { label: x.slice(0, i), test: x.slice(i + 4) }; }) }; });
 const slot = i => PJ[i].part === 'tw' ? 'tw' : 'page';
 const PARTS = [['html', 'Part 1: HTML'], ['css', 'Part 2: CSS'], ['tw', 'Part 3: Tailwind']];
-const openProject = () => !nextLesson();
+const CODE = LESSONS.filter(l => l.world.id !== 'design'); // the project needs the code levels, not the design ones
+const openProject = () => CODE.every(l => stars(l) === 3);
 function project() {
   const P = S.proj ||= { at: 0, ok: {}, page: '', tw: '' };
   if (!openProject()) {
-    const left = LESSONS.filter(l => stars(l) < 3);
-    return page(`<div class="plain"><div><h1>Final project: your own website</h1><p style="margin-top:8px;max-width:70ch">You will build a complete website in ${PJ.length} steps, alone, using everything the game taught you. First by hand with HTML and CSS, then again with Tailwind. It opens when every level has its three stars.</p></div>
-    <div class="wp"><div><span>Levels finished</span><span>${LESSONS.length - left.length} of ${LESSONS.length}</span></div><span class="bar"><i style="width:${(LESSONS.length - left.length) / LESSONS.length * 100}%"></i></span></div><div class="row"><a class="btn go" href="#${left[0].id}">Next level: ${esc(left[0].title)}</a></div>
+    const left = CODE.filter(l => stars(l) < 3);
+    return page(`<div class="plain"><div><h1>Final project: your own website</h1><p style="margin-top:8px;max-width:70ch">You will build a complete website in ${PJ.length} steps, alone, using everything the game taught you. First by hand with HTML and CSS, then again with Tailwind. It opens when every HTML, CSS and Tailwind level has its three stars.</p></div>
+    <div class="wp"><div><span>Levels finished</span><span>${CODE.length - left.length} of ${CODE.length}</span></div><span class="bar"><i style="width:${(CODE.length - left.length) / CODE.length * 100}%"></i></span></div><div class="row"><a class="btn go" href="#${left[0].id}">Next level: ${esc(left[0].title)}</a></div>
     <h2>What you will build</h2><div class="badges">${PARTS.map(([k, t]) => `<div><b>${t}</b><ol>${PJ.filter(s => s.part === k).map(s => `<li>${esc(s.title)}</li>`).join('')}</ol></div>`).join('')}</div>
     <h2>Still to finish</h2><div class="row">${left.map(l => `<a class="btn" href="#${l.id}">${l.world.name} ${l.n}: ${esc(l.title)}, ${stars(l)} of 3 stars</a>`).join('')}</div></div>`);
   }
@@ -615,7 +663,7 @@ function round(name, k, cls, col, ask, secs) {
   next();
 }
 function rush() {
-  const pool = shuffle(goodCards(CARDS)); let i = 0;
+  const pool = shuffle(goodCards(CARDS.filter(c => c.lesson.world.id !== 'design'))); let i = 0;
   round('Tag rush', 'rush', 'solo noed', COLORS.html, (el, done) => { if (i >= pool.length) return false; const c = pool[i++]; question(el, askCard(c, CARDS.filter(x => x.lesson.world === c.lesson.world)), ok => done(ok)); }, 60);
 }
 function look() {

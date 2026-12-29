@@ -127,6 +127,7 @@ window.makeDrills = ({ classInfo, propInfo }) => {
   function drill(card) {
     if (memo.has(card.id)) return memo.get(card.id);
     let d = null; const w = card.lesson.world.id;
+    if (w === 'design') return card.fix; // checked in the preview, see game.js
     if (w === 'html') d = htmlDrill(card);
     if (w === 'tw') d = twDrill(card);
     if (w === 'css') {
